@@ -99,6 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     _show_app_notices()
     parser = _build_parser()
     args = parser.parse_args(argv)
+    # After parsing, so `--version` and `--help`, which end there, do not load the database.
+    from chat_bridge.database import stop_on_hangup
+
+    stop_on_hangup()
     handler: Handler | None = getattr(args, "handler", None)
     if handler is None:
         # Imported here, so `ingest` and `search` do not load the web server.

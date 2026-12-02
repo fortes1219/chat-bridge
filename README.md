@@ -41,6 +41,12 @@ Press Ctrl+C to stop the service. Use `--no-browser` to start it without opening
 reopens the existing page. If another program is using port 8000, the startup message identifies
 the conflict.
 
+The embedded database stops with the service. Ctrl+C runs the service's shutdown. Closing the
+terminal window or tab stops the database before the process ends; an answer being written is cut
+off. A forced end, such as `taskkill /F`, `kill -9` or a crash, runs nothing, so the database keeps
+running until chat-bridge runs again and ends. A service started with `nohup` keeps running when
+its terminal closes, as `nohup` means.
+
 ### A knowledge base from before 0.2.0
 
 From 0.2.0, chat looks prices up for each question instead of reading the market tables stored
