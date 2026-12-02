@@ -5,8 +5,8 @@ names `targets`), the sections (its numbered list of `## …` headings, 「（�
 may be left out), the front matter keys and the significance values (its table of keys);
 `docs/exposure_vocabulary.md` gives the exposure words (each `- `word`：…` line); the markets
 come from `data/market_series.json`. Changing them changes what is collected. The front matter
-keys are the program's: `ingest` and the market section read them, so a format that lists another
-key stops the command.
+keys are the program's: `ingest` and the chat's price lookup read them, so a format that lists
+another key stops the command.
 """
 
 from __future__ import annotations
@@ -41,6 +41,9 @@ KEYS = (
 OPTIONAL_MARK = "（可省）"
 
 _PARSER = MarkdownIt("commonmark").enable("table")
+# Section 7 is about the market section new files do not have and how the chat looks prices up;
+# the agent writes nothing from it, so the format it is given leaves it out.
+_PRICES_SECTION = re.compile(r"^## 七、.*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 _CODE = re.compile(r"`([^`]+)`")
 _HEADING_ITEM = re.compile(r"^`## ([^`]+)`(（可省）)?")
 _WORD_ITEM = re.compile(r"^`([^`]+)`：")
@@ -53,6 +56,7 @@ class RulesError(LocalSetupError):
 
 @dataclass(frozen=True)
 class Rules:
+    # The format as the agent is given it: without section 7.
     format_text: str
     vocabulary_text: str
     # Each target's number and words.
@@ -178,7 +182,7 @@ def rules_from(
             f"{FORMAT_FILE.name}, {VOCABULARY_FILE.name} and the markets file"
         )
     return Rules(
-        format_text,
+        _PRICES_SECTION.sub("", format_text).rstrip("\n") + "\n",
         vocabulary_text,
         targets,
         headings,

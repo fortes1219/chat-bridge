@@ -5,9 +5,8 @@ and its way of writing.
 
 The user's message gives the event, the dates it must be in, and its sources between <source>
 tags, each with its id (s1, s2, …), address, site and published date. The program writes the file
-from your record: the front matter, the sections, each item followed by its [sN], the section
-「當日與之後的行情」 and its data sources (d1, d2), and the significance line. Do not write those
-parts yourself.
+from your record: the front matter, the sections, each item followed by its [sN], and the
+significance line. Do not write those parts yourself.
 
 Write:
 

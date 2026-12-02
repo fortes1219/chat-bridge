@@ -1,4 +1,4 @@
-"""The `chat-bridge collect [address or path …]` subcommand."""
+"""The `chat-bridge collect [address …]` subcommand."""
 
 import argparse
 import asyncio
@@ -10,10 +10,9 @@ from pathlib import Path
 from chat_bridge.chat.programs import Program
 from chat_bridge.chat.service import PROGRAMS, NoLoginError, choose_program
 from chat_bridge.cli import EXIT_NOT_ALL, EXIT_OK, Commands, print_error
-from chat_bridge.collect import channels, grouping, pages, service, store
+from chat_bridge.collect import channels, grouping, pages, store
 from chat_bridge.collect.pages import Page
 from chat_bridge.errors import LocalSetupError
-from chat_bridge.price_history.closes import ClosesError
 from chat_bridge.truth.maker import RunError, ask
 from chat_bridge.truth.record import Window
 from chat_bridge.truth.rules import read_rules
@@ -23,26 +22,6 @@ WEB_SCHEMES = ("http://", "https://")
 # Each line is shown as it happens: reading waits between requests to a site, so a person sees it
 # working rather than a silent terminal.
 progress = partial(print, flush=True)
-
-
-def _count(outcomes: Sequence[service.FileOutcome], kind: str) -> int:
-    return sum(1 for outcome in outcomes if outcome.kind == kind)
-
-
-def _collect_market_moves(paths: list[Path]) -> list[service.FileOutcome]:
-    files = service.news_paths(paths)
-    progress(f"Market moves of {len(files)} news files: reading the daily closes.")
-    outcomes = service.collect_market_moves(files)
-    for outcome in outcomes:
-        detail = f": {outcome.detail}" if outcome.detail else ""
-        label = "not done" if outcome.kind == "refused" else outcome.kind
-        progress(f"  {label:<9}  {outcome.path}{detail}")
-    progress(
-        f"Market moves: {_count(outcomes, 'written')} written, "
-        f"{_count(outcomes, 'unchanged')} unchanged, "
-        f"{_count(outcomes, 'refused')} not done."
-    )
-    return outcomes
 
 
 def _show_refused(refused: Sequence[tuple[str, str]]) -> None:
@@ -155,33 +134,32 @@ async def _collect(addresses: list[str], until: date | None) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
-    targets: list[str] = args.targets
-    addresses = [target for target in targets if target.startswith(WEB_SCHEMES)]
-    paths = [Path(target) for target in targets if not target.startswith(WEB_SCHEMES)]
-    missing = [path for path in paths if not path.exists()]
-    if missing:
+    addresses: list[str] = args.targets
+    others = [target for target in addresses if not target.startswith(WEB_SCHEMES)]
+    if others:
+        # Said only to someone who gave a file or folder, as `collect` once took news files.
+        files = any(Path(target).exists() for target in others)
         return print_error(
-            "not a web address and not a file or folder here: "
-            + ", ".join(str(path) for path in missing)
+            "not a web address (http or https): "
+            + ", ".join(others)
+            + "."
+            + (
+                " News files no longer get market moves written into them: the chat looks "
+                "prices up when it answers."
+                if files
+                else ""
+            )
         )
-    left_out = 0
     try:
-        if not targets or addresses:
-            left_out += asyncio.run(_collect(addresses, args.until))
-        file_outcomes = _collect_market_moves(paths) if paths else []
+        left_out = asyncio.run(_collect(addresses, args.until))
     except NoLoginError as error:
         return print_error(str(error))
     except channels.SearchError as error:
         return print_error(f"no event was found: {error}")
     except (RunError, grouping.GroupingError) as error:
         return print_error(f"the pages could not be sorted into events: {error}")
-    except ClosesError as error:
-        return print_error(
-            f"the daily closes could not be read, so no news file was changed: {error}"
-        )
     except (store.StoreError, LocalSetupError) as error:
         return print_error(str(error))
-    left_out += _count(file_outcomes, "refused")
     return EXIT_NOT_ALL if left_out else EXIT_OK
 
 
@@ -189,19 +167,18 @@ def register(commands: Commands) -> None:
     collect = commands.add_parser(
         "collect",
         help="collect events with your own logged-in agent, from the channels or from web "
-        "addresses, and store them for `truth`; or write the market moves of news files",
+        "addresses, and store them for `truth`",
         description="With nothing after it, your own logged-in Claude Code or Codex finds the "
         "events the channels in data/channels.json reported since the latest event in "
         "data/truth. Web addresses (pages or feeds) are read and sorted into events instead. "
         "Each event is stored with its pages' text in local_data/collected; make the stored "
-        "events into truth files with `chat-bridge truth`. Paths are news files, or folders of "
-        "them, whose section of market moves is written from the daily closes.",
+        "events into truth files with `chat-bridge truth`.",
     )
     collect.add_argument(
         "targets",
         nargs="*",
-        metavar="address-or-path",
-        help="a web address (http or https), or a news file or folder; none collects from the "
+        metavar="address",
+        help="a web address (http or https) of a page or a feed; none collects from the "
         "channels",
     )
     collect.add_argument(

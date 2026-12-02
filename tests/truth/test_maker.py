@@ -1,6 +1,6 @@
-"""An event made into a truth file with a stand-in agent, stored pages and fixed closes (spec
-SC-001, SC-002): the file section by section, each refusal, the second asking, a run stopped part
-way."""
+"""An event made into a truth file with a stand-in agent and stored pages (spec SC-001, SC-002):
+the file section by section, with no market section, each refusal, the second asking, a run
+stopped part way."""
 
 import asyncio
 from dataclasses import replace
@@ -67,7 +67,8 @@ def test_a_two_source_event_becomes_one_file_in_the_format(tmp_path: Path) -> No
         "keyword_groups",
         "sources",
     ]
-    assert [source["id"] for source in front["sources"]] == ["s1", "s2", "d1"]
+    # No data source: a new file has no market section (spec 021, FR-012).
+    assert [source["id"] for source in front["sources"]] == ["s1", "s2"]
     s1, s2 = front["sources"][:2]
     assert (s1["url"], s1["published"], s1["lang"], s1["format"]) == (
         FED.url,
@@ -86,7 +87,6 @@ def test_a_two_source_event_becomes_one_file_in_the_format(tmp_path: Path) -> No
         "## 事件發生",
         "## 影響股市證據",
         "## 相關標的",
-        "## 當日與之後的行情",
         "## 後續與不同說法",
     ]
     # The source mark right after a full-width full stop, one space after anything else.
@@ -97,7 +97,7 @@ def test_a_two_source_event_becomes_one_file_in_the_format(tmp_path: Path) -> No
     )
     assert "passage" not in text and "新台幣1兆2129.57億元" not in text
     assert text.endswith("> significance 依據（supporting）：測試用的事件。\n")
-    assert "| 加權指數 | 2026-11-24 |" in text
+    assert "當日與之後的行情" not in text and "|" not in text
     assert conversions.read_text(encoding="utf-8").endswith(
         "| 2026-11-24-fed-holds-taiex-rises | 新台幣1兆2129.57億元 | NT$1.212957 trillion | 成交值 |\n"
     )
@@ -122,7 +122,7 @@ def test_an_empty_section_has_its_note_and_an_uncited_source_is_left_out(
         "## 影響股市證據\n\n> 本檔讀過的來源沒有記載股市變動。\n\n## 相關標的" in text
     )
     front = yaml.safe_load(text.split("---\n")[1])
-    assert [source["url"] for source in front["sources"][:-1]] == [FED.url]
+    assert [source["url"] for source in front["sources"]] == [FED.url]
 
 
 def _passage_elsewhere(made: dict[str, Any]) -> None:
@@ -229,6 +229,19 @@ def test_the_agent_is_given_each_markets_close_for_event_time(tmp_path: Path) ->
     system_prompt = program.asked[0][0]
     assert "<markets>\nUS 美股: closes 16:00 America/New_York\n" in system_prompt
     assert "TW 台股: closes 13:30 Asia/Taipei\n</markets>" in system_prompt
+
+
+def test_the_agent_is_not_given_the_market_section_it_does_not_write(
+    tmp_path: Path,
+) -> None:
+    program = Program([record()])
+
+    _make(tmp_path, program)
+
+    system_prompt = program.asked[0][0]
+    # The format's section 7 is left out; section 6 and the key table's event_time stay.
+    assert "## 六、" in system_prompt and "`event_time`" in system_prompt
+    assert "## 七、" not in system_prompt and "當日與之後的行情" not in system_prompt
 
 
 def test_a_record_refused_once_is_written_when_asked_again(tmp_path: Path) -> None:

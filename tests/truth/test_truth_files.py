@@ -1,6 +1,8 @@
-"""A file written in the sample files' layout: the 71 files' own values give back their bytes."""
+"""A file written in the sample files' layout: the 71 files' own values give back their bytes;
+the rule for `event_time`; and the latest file shown to the agent as an example."""
 
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -8,10 +10,13 @@ import yaml
 
 from chat_bridge.truth.truth_files import (
     TRUTH_FOLDER,
+    EventTimeError,
     Item,
     Section,
     SourceEntry,
     TruthFile,
+    event_moment,
+    example,
     front_matter,
     render,
 )
@@ -62,7 +67,8 @@ def test_a_sample_files_front_matter_is_written_back_byte_for_byte(path: Path) -
 
     written = front_matter(_file(yaml.safe_load(head)))
 
-    # The news sources; the data sources (d1, d2) are the market section's, written after.
+    # The news sources; the data sources (d1, d2) are the market section's, which new files do
+    # not have.
     assert written == head.split("  - id: d")[0]
 
 
@@ -84,3 +90,68 @@ def test_every_sample_item_line_is_written_back() -> None:
 
     assert len(lines) == 510
     assert [line for line in text.split("\n") if _ITEM.match(line)] == lines
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("2026-11-24T13:30:00", "no offset"),
+        ("24 Nov 2026 13:30", "not an ISO 8601 time"),
+        ("2026-11-23T23:30:00+08:00", "another day"),
+    ],
+)
+def test_an_event_time_the_format_does_not_allow_is_refused(
+    value: str, reason: str
+) -> None:
+    with pytest.raises(EventTimeError, match=reason):
+        event_moment(value, date(2026, 11, 24))
+
+
+def test_an_event_time_with_its_offset_is_the_moment() -> None:
+    moment = event_moment("2026-11-24T13:30:00+08:00", date(2026, 11, 24))
+
+    assert moment is not None
+    assert moment.isoformat() == "2026-11-24T13:30:00+08:00"
+    assert event_moment(None, date(2026, 11, 24)) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # Both data sources, a note below the section's table, the closing line right after.
+        "2026-11-16-bis-remote-access-chip-rule.md",
+        # The later views right after the section.
+        "2026-11-17-us-stocks-another-wipeout.md",
+    ],
+)
+def test_the_example_is_the_latest_file_without_a_market_section(
+    tmp_path: Path, name: str
+) -> None:
+    text = (TRUTH_FOLDER / name).read_text(encoding="utf-8")
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    (tmp_path / "2026-11-01-older.md").write_text("older\n", encoding="utf-8")
+    data_sources = text.index("  - id: d1\n")
+    front_end = text.index("---\n", data_sources)
+    section = text.index("## 當日與之後的行情\n")
+    later = text.find("\n## ", section)
+    after = later + 1 if later != -1 else text.index("> significance 依據", section)
+
+    shown = example(tmp_path)
+
+    assert shown == (text[:data_sources] + text[front_end:section] + text[after:])
+    assert "  - id: s1\n" in shown and "## 相關標的\n" in shown
+    assert shown.endswith(text[text.index("> significance 依據") :])
+
+
+def test_a_file_without_a_market_section_is_the_example_as_it_is(
+    tmp_path: Path,
+) -> None:
+    new = render(
+        _file(
+            yaml.safe_load(SAMPLES[0].read_text(encoding="utf-8").split("---\n", 2)[1]),
+            (Section("事件發生", (Item("A fact.", "s1"),), ()),),
+        )
+    )
+    (tmp_path / "2026-12-01-new.md").write_text(new, encoding="utf-8")
+
+    assert example(tmp_path) == new

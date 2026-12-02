@@ -1,6 +1,6 @@
-"""`chat-bridge truth` over events `collect` stored, with a stand-in agent and fixed closes: each
-stored event made into a file from its stored pages only, what was collected removed once it is a
-file, the runs at once bounded, and a stop that leaves nothing half made."""
+"""`chat-bridge truth` over events `collect` stored, with a stand-in agent: each stored event made
+into a file from its stored pages only, what was collected removed once it is a file, the runs at
+once bounded, and a stop that leaves nothing half made."""
 
 import asyncio
 from dataclasses import dataclass, field, replace
@@ -12,9 +12,8 @@ import pytest
 
 from chat_bridge import cli
 from chat_bridge.chat.programs import Program as ProgramId
-from chat_bridge.collect import service, store
+from chat_bridge.collect import store
 from chat_bridge.truth import cli as truth_cli
-from tests.collect.test_moves import LISTED
 from tests.truth import stand_ins
 from tests.truth.stand_ins import CNA, FED, FOUND_DATE, PAGES, Program, record
 
@@ -39,11 +38,7 @@ def _stand_ins(
     places.truth.mkdir()
     monkeypatch.setattr(truth_cli, "choose_program", choose)
     monkeypatch.setattr(truth_cli, "PROGRAMS", {ProgramId.CLAUDE_CODE: program})
-    monkeypatch.setattr(truth_cli, "market_series", lambda: LISTED)
     monkeypatch.setattr(store, "collected_dir", lambda: places.collected)
-    monkeypatch.setattr(
-        service, "closes_for", lambda dates, now, listed: stand_ins.closes()
-    )
     return places
 
 

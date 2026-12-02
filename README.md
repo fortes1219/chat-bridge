@@ -252,18 +252,10 @@ uv run chat-bridge ingest data/truth
 
 [Event format and collection targets](docs/truth_format.md) · [Exposure vocabulary](docs/exposure_vocabulary.md)
 
-To refresh only the market-moves section of an existing record, pass the file or directory to
-`collect`:
-
-```sh
-uv run chat-bridge collect data/truth/2026-11-17-taiex-falls-947-points.md
-```
-
-Day 0 is the first trading session that closes at or after the event's `event_time`. Records
-without that field use their event date. The app uses Yahoo Finance daily closes and fills
-missing Taiwan closes from FinMind when available. Missing data stays marked as missing.
-Chat does not read this section: `ingest` leaves it out, and chat looks prices up for each
-question instead.
+New records have no market-moves section. The bundled records up to 2026-11-17 still carry one,
+but `ingest` leaves it out: chat looks prices up for each question instead. Day 0 is the first
+trading session that closes at or after the event's `event_time`; records without that field use
+their event date. `collect` takes web addresses only.
 
 ## Market data and attribution
 
@@ -284,7 +276,8 @@ Chat's price lookups use Yahoo Finance daily closes, with FinMind for the Taiwan
 > Open Government Data License: https://data.gov.tw/license
 
 The bundled news covers Taiwan and US equities, the Federal Reserve and the AI industry from June
-to November 2026. Each event file links to its sources and includes market moves around the event.
+to November 2026. Each event file links to its sources; those up to 2026-11-17 also carry the
+market moves around the event, which chat does not read.
 The repository also provides the bilingual sample questions, aliases and market series. [Event format](docs/truth_format.md)
 
 ## Development

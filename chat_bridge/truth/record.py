@@ -23,17 +23,18 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from chat_bridge.collect.news_files import NewsFileError, event_moment
 from chat_bridge.collect.pages import Page
 from chat_bridge.price_history.markets import market_series
 from chat_bridge.truth.rules import Rules
 from chat_bridge.truth.truth_files import (
     Conversion,
+    EventTimeError,
     FolderEvent,
     Item,
     Section,
     SourceEntry,
     TruthFile,
+    event_moment,
 )
 
 PROMPT_FILE = Path(__file__).with_name("writing_prompt.md")
@@ -408,7 +409,7 @@ def _event_date(reply: RecordReply, window: Window) -> tuple[date | None, list[s
     )
     try:
         event_moment(reply.event_time, day)
-    except NewsFileError as error:
+    except EventTimeError as error:
         reasons.append(str(error))
     return day, reasons
 

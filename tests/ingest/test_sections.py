@@ -159,6 +159,57 @@ def test_a_file_without_them_has_no_markets_and_no_moment() -> None:
     assert (document.markets, document.event_time) == ([], None)
 
 
+NEWS_FRONT = """---
+title: 測試事件
+event_date: 2026-11-24
+{event_time}markets: [TW, US]
+keyword_groups:
+  - [台股]
+sources:
+  - id: s1
+    url: https://example.com/a
+    publisher: Example
+    published: 2026-11-24
+    accessed: 2026-11-25
+    lang: zh-TW
+    format: html
+---
+"""
+NEWS_BODY = """
+## 事件發生
+
+- 台股大漲。[s1]
+
+## 影響股市證據
+
+> 本檔讀過的來源沒有寫。
+
+## 相關標的
+
+> 本檔讀過的來源沒有點名個別標的。
+
+## 後續與不同說法
+
+- 之後的看法。[s1]
+
+> significance 依據（supporting）：測試。
+"""
+
+
+def test_a_news_file_with_event_time_has_its_moment_and_the_same_sections() -> None:
+    with_time, without = (
+        parse_markdown(NEWS_FRONT.format(event_time=line) + NEWS_BODY, "fallback")
+        for line in ("event_time: 2026-11-24T13:30:00+08:00\n", "")
+    )
+
+    assert with_time.sections == without.sections
+    assert with_time.event_date == date(2026, 11, 24)
+    assert with_time.event_time == datetime(
+        2026, 11, 24, 13, 30, tzinfo=timezone(timedelta(hours=8))
+    )
+    assert without.event_time is None
+
+
 @pytest.mark.parametrize(
     ("heading", "is_market"),
     [

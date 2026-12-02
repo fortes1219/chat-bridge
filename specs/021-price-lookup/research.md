@@ -236,6 +236,30 @@ minimatch GHSA-g3hv-75wg-m249, through `@vue/test-utils` and js-beautify).
   long period (the holdings question's two months, 41 to 47 events): those found by the words have
   their rows already; adding all would send every event's first section.
 
+### 14. New files carry no market section (T012)
+
+- **Decision**: `chat-bridge truth` writes no market section and reads no closes; `chat-bridge
+  collect` takes web addresses only, and refuses anything else with a line saying why. The 71
+  existing files are not changed. What only the retired news-file mode used goes with it:
+  `collect/service.py` (the closes for a run, the section written into files), `collect/moves.py`
+  (the section's table and notes) and `collect/news_files.py` (a news file read and written back).
+  Two things the truth files still need move into `truth/truth_files.py`: the closing line and
+  the check of `event_time`. The rows' numbers stay in `price_history/moves.py`, which the chat's
+  lookup uses; their tests, worked out by hand, now test it directly. What only the retired
+  section read goes too: the names of the backup sources in `price_history/closes.py`, and from
+  `Move` the dates of the sessions around day 0, the close of day −2 and whether a shown close
+  came from the backup; `block.py` reads the rest. `data/market_series.json` now says what reads
+  it. A target that is not a web address is refused; the line about news files is added only when
+  it names an existing file or folder.
+- **What the agent is given**: The format it writes by leaves out section 7, which is about the
+  market section new files lack and how the chat looks prices up; the example, the latest file of
+  the folder, leaves out the market section and data sources a file from before 0.2.0 has. Measured
+  on 2026-12-02 with the files in `data/truth`: the format sent goes from 4,519 to 3,251 characters
+  and the example from 3,699 to 2,202, about 2,765 characters less a stored event, before the
+  user's message. The rules read from the format (targets, sections, keys, significance values)
+  are the same before and after. The writing prompt no longer says the program writes the market
+  section; it was not run with a real model after that change.
+
 ## Runs
 
 ### T001, before any code (2026-11-28, no model called)

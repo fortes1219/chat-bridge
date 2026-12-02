@@ -34,9 +34,8 @@ from chat_bridge.strategy.taiwan_sources import (
     finmind_closes,
 )
 
-# Where each source is named in a news file's `sources` and in the notes of its moves.
+# The source named in the error of a series that could not be read.
 YAHOO = "Yahoo"
-BACKUP_NAMES = {"finmind": "FinMind"}
 # More threads than series would wait idle; more than this would only queue at the sources.
 MOST_THREADS = 16
 

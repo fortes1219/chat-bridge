@@ -1,31 +1,26 @@
 """One stored event, from its pages to a truth file in the folder.
 
 The agent with no tool writes a record from the event's stored pages; the program checks it, and a
-record that fails goes back to the agent once with the reasons. The file is then made in a
-temporary folder, feature 013's market section is added from the closes read once for the run,
-and only then does it go into the folder; its number conversions are added to the record of
-conversions after it. Naming the file, writing it, and adding it to the list of the folder's
-events happen with no wait between them, so events made at the same time never share a name.
+record that fails goes back to the agent once with the reasons. The file then goes into the
+folder, and its number conversions are added to the record of conversions after it. A new file has
+no market section: the chat looks prices up when it answers. Naming the file, writing it, and
+adding it to the list of the folder's events happen with no wait between them, so events made at
+the same time never share a name.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from chat_bridge.chat import claude_code
 from chat_bridge.chat.programs import AnsweringProgram, ProgramError
-from chat_bridge.collect import service
 from chat_bridge.collect.pages import Page
-from chat_bridge.collect.service import Kind
-from chat_bridge.price_history.closes import Closes
-from chat_bridge.price_history.markets import MarketSeries
 from chat_bridge.truth import record
 from chat_bridge.truth.record import Again, Record, Source, Window
 from chat_bridge.truth.rules import Rules
@@ -38,6 +33,7 @@ from chat_bridge.truth.truth_files import (
 )
 
 logger = logging.getLogger(__name__)
+Kind = Literal["written", "unchanged", "refused"]
 # The limit the chat gives one run of a program.
 TIME_LIMIT_SECONDS = claude_code.ANSWER_TIMEOUT_SECONDS
 # The record is asked for once more with the reasons, as instructor re-asks once by default.
@@ -96,8 +92,6 @@ class Maker:
     folder: Path
     program: AnsweringProgram
     name: str
-    closes: Closes
-    listed: MarketSeries
     now: datetime
     example: str | None
     # Where the number conversions are recorded; None to record none.
@@ -162,20 +156,6 @@ class Maker:
             again = Again(reply, reasons)
         raise AssertionError("unreachable")
 
-    def _with_market_section(self, text: str, name: str) -> str:
-        """The file's text with feature 013's market section, made in a temporary folder."""
-        with tempfile.TemporaryDirectory(prefix="chat-bridge-") as folder:
-            staged = Path(folder) / name
-            staged.write_text(text, encoding="utf-8", newline="\n")
-            outcome = service.collect_market_moves(
-                [staged], now=self.now, listed=self.listed, closes=self.closes
-            )[0]
-            if outcome.kind != "written":
-                raise _Refused(
-                    f"the market section could not be written: {outcome.detail}"
-                )
-            return staged.read_text(encoding="utf-8")
-
     async def make(
         self,
         about: str,
@@ -204,12 +184,11 @@ class Maker:
                 return EventOutcome(
                     about, "unchanged", f"the folder has it: {made.path.name}"
                 )
-            # From here to the end nothing waits, so no other event runs in between.
-            path = free_path(self.folder, made.file.event_date, made.slug)
-            text = self._with_market_section(render(made.file), path.name)
         except _Refused as error:
             return EventOutcome(about, "refused", str(error))
-        put(path, text)
+        # From here to the end nothing waits, so no other event runs in between.
+        path = free_path(self.folder, made.file.event_date, made.slug)
+        put(path, render(made.file))
         if self.conversions_file is not None:
             add_conversions(self.conversions_file, path.stem, made.conversions)
         else:

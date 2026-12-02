@@ -211,16 +211,9 @@ uv run chat-bridge ingest data/truth
 
 [事件格式與採集範圍](docs/truth_format.md) · [曝險詞彙表](docs/exposure_vocabulary.md)
 
-若只想更新既有事件的「當日與之後的行情」，把檔案或資料夾交給 `collect`：
-
-```sh
-uv run chat-bridge collect data/truth/2026-11-17-taiex-falls-947-points.md
-```
-
-各市場會把收盤時間等於或晚於 `event_time` 的第一個交易日當成 D0。
-沒有 `event_time` 時，改用事件日期對齊。日線收盤價取自 Yahoo Finance，
-台股缺值有 FinMind 資料時會補上。兩邊都查不到就標記為「沒有資料」。
-聊天不讀這一段：`ingest` 不會存它，聊天每一題另外查行情。
+新寫的事件不再有「當日與之後的行情」。2026-11-17 以前的範例事件仍帶著這一段，但 `ingest` 不會存它，
+聊天每一題另外查行情：各市場把收盤時間等於或晚於 `event_time` 的第一個交易日當成 D0，
+沒有 `event_time` 時改用事件日期對齊。`collect` 只收網址。
 
 ## 行情與資料來源
 
@@ -237,7 +230,7 @@ uv run chat-bridge collect data/truth/2026-11-17-taiex-falls-947-points.md
 > 政府資料開放授權條款：https://data.gov.tw/license
 
 範例新聞涵蓋 2026 年 6 月至 11 月的台股、美股、聯準會與 AI 產業事件。
-每份事件檔都附上來源與事件前後的行情。專案也附有雙語範例問題、同義詞與行情序列設定。
+每份事件檔都附上來源；2026-11-17 以前的檔另外帶著事件前後的行情，聊天不讀這一段。專案也附有雙語範例問題、同義詞與行情序列設定。
 [事件檔格式](docs/truth_format.md)
 
 ## 開發

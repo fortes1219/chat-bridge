@@ -13,7 +13,7 @@ import pytest
 from chat_bridge import cli
 from chat_bridge.chat.programs import Login, LoginStatus, Program
 from chat_bridge.chat.service import NoLoginError
-from chat_bridge.collect import channels, pages, service, store
+from chat_bridge.collect import channels, pages, store
 from chat_bridge.collect import cli as collect_cli
 from chat_bridge.collect.channels import Channel
 from chat_bridge.collect.pages import Read
@@ -214,15 +214,33 @@ def test_with_no_program_logged_in_nothing_is_asked_or_read(
     assert "claude auth login" in capsys.readouterr().err
 
 
-def test_news_files_get_their_market_moves_as_before(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_a_news_file_is_refused_and_nothing_is_asked_or_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    news = tmp_path / "news.md"
+    """News files no longer get market moves written into them (spec 021, FR-012)."""
+    agent = _Agent([], found=FOUND)
+    reader = _Reader()
+    places = _stand_ins(monkeypatch, tmp_path, agent, reader)
+    news = places.truth / "2026-11-24-news.md"
     news.write_text("x", encoding="utf-8")
-    asked: list[object] = []
-    monkeypatch.setattr(
-        service, "collect_market_moves", lambda files: asked.append(files) or []
-    )
 
-    assert cli.main(["collect", str(news)]) == cli.EXIT_OK
-    assert asked == [[news]]
+    assert cli.main(["collect", str(news)]) == cli.EXIT_ERROR
+    assert agent.searched == [] and reader.asked == []
+    assert news.read_text(encoding="utf-8") == "x"
+    error = capsys.readouterr().err
+    assert f"not a web address (http or https): {news}" in error
+    assert "the chat looks prices up" in error
+
+
+def test_an_address_without_its_scheme_is_refused_without_the_news_file_note(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    agent = _Agent([], found=FOUND)
+    reader = _Reader()
+    _stand_ins(monkeypatch, tmp_path, agent, reader)
+
+    assert cli.main(["collect", "www.federalreserve.gov/a.htm"]) == cli.EXIT_ERROR
+    assert agent.searched == [] and reader.asked == []
+    error = capsys.readouterr().err
+    assert "not a web address (http or https): www.federalreserve.gov/a.htm." in error
+    assert "News files" not in error
