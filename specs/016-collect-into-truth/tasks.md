@@ -52,3 +52,5 @@ One fix commit each.
 
 - [x] T027 `chat_bridge/collect/store.py`, `chat_bridge/truth/maker.py`, `chat_bridge/truth/cli.py`: a source's `accessed` is the day `collect` read its page, in the computer's time zone, not the day `truth` runs (research decision 26); tests.
 - [x] T028 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
+- [x] T029 `chat_bridge/truth/record.py`: the full stop that ends an item inside its closing quotation mark is moved after the mark before the checks; a quotation in the middle and `..."` are left as written (research decision 27); tests.
+- [x] T030 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.

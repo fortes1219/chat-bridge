@@ -330,7 +330,8 @@ The reviewer compared the two files of that run (below) with the 71 and found th
 
 - **Decision**: An item that ends with a full stop inside a closing quotation mark (`."`, `。」`) is
   refused with that reason and asked once more, as with the other checks. The prompt does not
-  restate the rule; the format it is given says it (section 4 b).
+  restate the rule; the format it is given says it (section 4 b). Since decision 27 the program
+  first moves that full stop outside, and the check refuses only what the move leaves.
 - **Rationale**: In the run 15 of the 20 English quotations ended `."`. None of the 71 sample files
   ends an item so, and 280 items end with the stop outside (223 `".`, 57 `」。`). A program tells
   this without a model run.
@@ -369,6 +370,40 @@ format text and example of spec 021's T012.
   `accessed: 2026-12-02` for pages read on 2026-11-27 (`collected: 2026-11-27T04:01:53+00:00`).
   The date was also taken in UTC, so a run in Taipei before 08:00 wrote the day before. The 71
   files' sources were read on 2026-11-18 and say so.
+
+### 27. The program moves the full stop out of the quotation mark, then checks
+
+- **Decision**: Before the checks, the program moves the full stop (`.` or `。`) that ends an item
+  inside its closing quotation mark (`"`, `”`, `」`, `』`) to after the mark: `."` becomes `".`,
+  `。」` becomes `」。`. Only that one moves. A quotation in the middle of the item stays as
+  written, and so does the last dot of `..."`, which the check of decision 23 still refuses. The
+  other checks read the moved text. The prompt, the format text and the example are not changed,
+  so the agent is given the same input as before.
+- **Rationale**: In the run of 2026-12-02 both events were refused once and written when asked
+  again, four runs for two events. The 2026-11-18 event was refused for this alone (three
+  items); the 2026-11-25 event for this (nine items) and for one item not in its source's language.
+  With the move the run would have been three runs. The quotation keeps its words. On the two files of the 2026-11-27 run,
+  written before the check, the move changes 15 items, leaves none to be refused, and each of
+  their 26 quoted spans is still in its stored page. guardrails names this order: `FIX_REASK`,
+  "apply a static fix, check if the fixed value passed validation, if not then reask the LLM"
+  (`guardrails-ai/guardrails@06d0ff2c5f9b:guardrails/types/on_fail.py:18-19`, `:30`;
+  `guardrails/validator_service/validator_service_base.py:85-95`; Apache-2.0). The move is a
+  pydantic field validator, which runs after the field's own validation and returns the value
+  the model keeps (pydantic 2.14.3, installed `functional_validators.py:414`, the default mode
+  `'after'`; `:45`, an after validator that returns a changed value).
+- **Alternatives considered**: Asking the agent again, as decision 23 did: the cost above.
+  Saying it in the prompt: the format the agent is given already says it, and the agent wrote 15
+  of 20 English quotations with the stop inside. A changed prompt would also need a real run to
+  show that it helps.
+- **No precedent found for this move**: In CSL, the locale option `punctuation-in-quote` makes
+  its processors place a comma or period inside or outside a closing quotation mark by program
+  (CSL 1.0.2 specification, Locale Options; read in
+  `Juris-M/citeproc-js@56e7ef310154748368665cc8a2be124e3c141832:src/queue.js:295`, used at
+  `:1254-1259`). Its move out of the mark leaves `.`, `!` and `?` inside (`:718-722`), as they may
+  belong to the quotation. Here the quotation keeps its words and is still in its source; only
+  its last full stop is written after the mark, as format section 4 b and the 71 files' 280
+  quoted items have it. A quotation that ends with an abbreviation (`U.S."`) would lose the
+  abbreviation's dot inside the mark (`U.S".`). None of the 71 files or the two runs has one.
 
 ## Not verified
 

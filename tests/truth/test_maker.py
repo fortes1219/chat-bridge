@@ -149,14 +149,16 @@ def _unconverted(made: dict[str, Any]) -> None:
     made["sections"][1]["items"][0]["text"] = "成交值新台幣1兆2129.57億元。"
 
 
-def _stop_inside_quote(made: dict[str, Any]) -> None:
+def _dots_inside_quote(made: dict[str, Any]) -> None:
     made["sections"][0]["items"][0]["text"] = (
-        'The Fed: "The Federal Reserve kept its benchmark rate at 3.75% to 4% on Wednesday."'
+        'The Fed: "The Federal Reserve kept its benchmark rate..."'
     )
 
 
-def _stop_inside_chinese_quote(made: dict[str, Any]) -> None:
-    made["sections"][2]["items"][0]["text"] = "中央社：「台積電上漲3%。」"
+def _stop_moved_passage_elsewhere(made: dict[str, Any]) -> None:
+    item = made["sections"][0]["items"][0]
+    item["text"] = 'The Fed: "The Federal Reserve kept its benchmark rate."'
+    item["passage"] = "The Federal Reserve raised its benchmark rate."
 
 
 @pytest.mark.parametrize(
@@ -172,12 +174,13 @@ def _stop_inside_chinese_quote(made: dict[str, Any]) -> None:
             "影響股市證據 item 1 still writes a quantity with 萬, 億, 兆 or 碼",
         ),
         (
-            _stop_inside_quote,
+            _dots_inside_quote,
             "事件發生 item 1 ends with its full stop inside the quotation marks",
         ),
+        # The full stop is moved, and the other checks still read the item.
         (
-            _stop_inside_chinese_quote,
-            "相關標的 item 1 ends with its full stop inside the quotation marks",
+            _stop_moved_passage_elsewhere,
+            "事件發生 item 1: its passage is not in the text of s1",
         ),
     ],
 )
@@ -219,6 +222,48 @@ def test_a_quotation_with_its_full_stop_outside_is_written(tmp_path: Path) -> No
     assert outcome.path is not None
     text = outcome.path.read_text(encoding="utf-8")
     assert 'on Wednesday". [s1]\n' in text and "「台積電上漲3%」。[s2]\n" in text
+
+
+@pytest.mark.parametrize(
+    ("section", "written_as", "in_file"),
+    [
+        (
+            0,
+            'The Fed: "The Federal Reserve kept its benchmark rate at 3.75% to 4% on '
+            'Wednesday."',
+            'on Wednesday". [s1]\n',
+        ),
+        (
+            0,
+            "The Fed: “The Federal Reserve kept its benchmark rate at 3.75% to 4% on "
+            "Wednesday.”",
+            "on Wednesday”. [s1]\n",
+        ),
+        (2, "中央社：「台積電上漲3%。」", "- 中央社：「台積電上漲3%」。[s2]\n"),
+        # Two quotations: only the full stop that ends the item moves.
+        (
+            0,
+            'The Fed: "The Federal Reserve kept its benchmark rate at 3.75% to 4% on '
+            'Wednesday."; "Officials said further increases may be needed if inflation '
+            'stays high."',
+            'on Wednesday."; "Officials said further increases may be needed if inflation '
+            'stays high". [s1]\n',
+        ),
+    ],
+    ids=["straight quote", "curly quote", "「」", "two quotations"],
+)
+def test_a_full_stop_inside_the_closing_quotation_mark_is_moved_without_asking_again(
+    tmp_path: Path, section: int, written_as: str, in_file: str
+) -> None:
+    def quoted(made: dict[str, Any]) -> None:
+        made["sections"][section]["items"][0]["text"] = written_as
+
+    program = Program([record(quoted)])
+
+    outcome = _make(tmp_path, program)
+
+    assert outcome.path is not None and len(program.asked) == 1
+    assert in_file in outcome.path.read_text(encoding="utf-8")
 
 
 def test_the_agent_is_given_each_markets_close_for_event_time(tmp_path: Path) -> None:
