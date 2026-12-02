@@ -1,18 +1,21 @@
 """The embedded PostgreSQL server and the async engine for the app database."""
 
+import functools
 import platform
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from pgvector.asyncpg import register_vector
 from pixeltable_pgserver.postgres_server import PostgresServer, get_server
-from sqlalchemy import Column, Connection, event, inspect, text
+from pixeltable_pgserver.utils import process_is_running
+from sqlalchemy import Column, Connection, Table, event, inspect, text
 from sqlalchemy.engine.interfaces import ReflectedColumn
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
+from chat_bridge import hangup
 from chat_bridge.config import local_data_dir
 from chat_bridge.errors import LocalSetupError
 
@@ -35,8 +38,9 @@ class SchemaMismatchError(LocalSetupError):
     def __init__(self, differences: list[str]) -> None:
         super().__init__(
             "the local database was made by another version of chat-bridge "
-            f"({'; '.join(differences)}); "
-            f"delete {pgdata_dir()} and run `chat-bridge ingest <folder>` again"
+            f"({'; '.join(differences)}); start the service with `chat-bridge` or run "
+            "`chat-bridge ingest <folder>`: either clears the old knowledge base and makes it "
+            "again"
         )
         self.differences = differences
 
@@ -51,6 +55,39 @@ def _create_database_statement() -> str:
         f"CREATE DATABASE {DATABASE_NAME} TEMPLATE template0 ENCODING 'UTF8' "
         f"LC_COLLATE 'C' LC_CTYPE '{lc_ctype}'"
     )
+
+
+def _forget_ended_processes(server: PostgresServer) -> None:
+    """Take the pids of ended processes off the list of processes that use the server.
+
+    The server package stops the server when the last process on that list leaves. A process
+    that is killed, crashes or has its window closed never leaves, so its pid stays: no later
+    process is ever the last, and the server never stops again. A pid no process has is stale,
+    as the package treats its own postmaster.pid. A pid some process has stays, whatever that
+    process is, so a server something may still use is not stopped.
+
+    The package has no public way to read the list under the lock it changes the list under,
+    so its lock and its reader are used; the version is pinned and a test checks both names.
+    """
+    users = server.global_process_id_list
+    with server._lock:
+        for pid in users._get():
+            if not process_is_running(pid):
+                users.get_and_remove(pid)
+
+
+@functools.cache
+def _first_use(server: PostgresServer) -> None:
+    """Once per server a process uses, not on every request: take processes that ended
+    without leaving off the server's list."""
+    _forget_ended_processes(server)
+
+
+@functools.cache
+def stop_on_hangup() -> None:
+    """Once per process, from the main thread: stop the server before the process ends when its
+    terminal window or tab is closed. That ends the process before any exit hook runs."""
+    hangup.on_hangup(stop_server)
 
 
 async def _ensure_database(server: PostgresServer) -> None:
@@ -87,8 +124,10 @@ async def open_engine() -> AsyncIterator[AsyncEngine]:
     """Start or join the embedded server, make sure the app database exists, and yield an engine.
 
     The server stops when the last process that uses it exits, so no server is left behind.
+    The first time, processes that ended without leaving are taken off its list.
     """
     server = get_server(pgdata_dir())
+    _first_use(server)
     await _ensure_database(server)
     engine = create_async_engine(server.get_uri(database=DATABASE_NAME, driver=DRIVER))
 
@@ -108,12 +147,15 @@ def stop_server() -> None:
 
     The server package stops it at exit. A long-running process calls this as it shuts down,
     because a process that ends by raising its stop signal again never runs its exit hooks.
-    A server this process never started is left alone.
+    A server this process never started is left alone. Processes that ended without leaving,
+    such as a command killed while the service ran, are taken off its list first.
     """
     pgdata = pgdata_dir()
     if not (pgdata / "PG_VERSION").exists():
         return
-    get_server(pgdata, start=False).cleanup()
+    server = get_server(pgdata, start=False)
+    _forget_ended_processes(server)
+    server.cleanup()
 
 
 def _column_difference(
@@ -127,11 +169,14 @@ def _column_difference(
     return None
 
 
-def _schema_differences(connection: Connection) -> list[str]:
-    """Columns the tables lack, and columns whose NULL rule differs from the models."""
+def table_differences(connection: Connection, tables: Sequence[Table]) -> list[str]:
+    """Columns the given tables lack, and columns whose NULL rule differs from the models. A
+    table that does not exist yet is left out: it is made as the model says."""
     inspector = inspect(connection)
     differences: list[str] = []
-    for table in Base.metadata.sorted_tables:
+    for table in tables:
+        if not inspector.has_table(table.name):
+            continue
         stored = {
             column["name"]: column for column in inspector.get_columns(table.name)
         }
@@ -166,6 +211,8 @@ async def create_tables(engine: AsyncEngine) -> None:
     """
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-        differences = await connection.run_sync(_schema_differences)
+        differences = await connection.run_sync(
+            table_differences, Base.metadata.sorted_tables
+        )
     if differences:
         raise SchemaMismatchError(differences)

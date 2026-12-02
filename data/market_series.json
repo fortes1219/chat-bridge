@@ -1,5 +1,5 @@
 {
-  "about": "The markets and daily series whose moves `chat-bridge collect` writes into a news file's section 當日與之後的行情. The first line of the section names the markets in this order; the table lists the series in this order. A series with a backup takes a day its Yahoo series lacks from that source.",
+  "about": "The markets and daily series the app knows. Chat looks up the prices of a question that names one of these series, tells the program that splits a question these names, and lines an event up with each market's sessions and close. A series with a backup takes a day its Yahoo series lacks from that source. `chat-bridge truth` gives the agent each market's close for `event_time` and accepts these market codes in `markets`.",
   "markets": [
     {"code": "US", "label": "美股", "zone": "America/New_York", "opens": "09:30", "closes": "16:00"},
     {"code": "TW", "label": "台股", "zone": "Asia/Taipei", "opens": "09:00", "closes": "13:30"}

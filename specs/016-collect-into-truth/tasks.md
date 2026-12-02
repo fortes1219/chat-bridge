@@ -45,3 +45,12 @@ One fix commit the maintainer makes, after the checks.
 - [x] T025 `chat_bridge/truth/writing_prompt.md`, `record.py`: `event_time` as the format's table of keys says, with each market's close given from `data/market_series.json` (decision 24); a test.
 - [x] T026 research.md: a keyword group holding two things is left to the reviewer (decision 25).
 - [x] T023 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; the file list and one commit message to the maintainer.
+
+## Fixes after the reviewer's check of the 2026-12-02 run
+
+One fix commit each.
+
+- [x] T027 `chat_bridge/collect/store.py`, `chat_bridge/truth/maker.py`, `chat_bridge/truth/cli.py`: a source's `accessed` is the day `collect` read its page, in the computer's time zone, not the day `truth` runs (research decision 26); tests.
+- [x] T028 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
+- [x] T029 `chat_bridge/truth/record.py`: the full stop that ends an item inside its closing quotation mark is moved after the mark before the checks; a quotation in the middle and `..."` are left as written (research decision 27); tests.
+- [x] T030 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.

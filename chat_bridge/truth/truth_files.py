@@ -16,7 +16,7 @@ import re
 import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,16 +25,49 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from chat_bridge.collect.news_files import CLOSING_LINE
 from chat_bridge.config import PROJECT_ROOT
 
 TRUTH_FOLDER = PROJECT_ROOT / "data" / "truth"
 CONVERSIONS_FILE = PROJECT_ROOT / "tests" / "data" / "number_conversions.md"
 _DATED_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-")
-# A source the news cites, as opposed to a data source the program adds ("d1").
+# A source the news cites, as opposed to a data source a file from before 0.2.0 lists ("d1").
 SOURCE_PREFIX = "s"
 PART_SUFFIX = ".part"
 FULL_WIDTH_ENDS = ("。", "」", "）")
+# The last line of a file, after the sections (`docs/truth_format.md` section 2).
+CLOSING_LINE = "> significance 依據"
+# The section of market moves the files from before 0.2.0 carry, and the data sources it cites
+# (`docs/truth_format.md` section 7). New files have neither, so an example leaves them out.
+_MARKET_SECTION = re.compile(
+    rf"^## 當日與之後的行情\n.*?(?=^## |^{re.escape(CLOSING_LINE)})",
+    re.MULTILINE | re.DOTALL,
+)
+_DATA_SOURCE = re.compile(r"^  - id: d\d+\n(?:    .*\n)*", re.MULTILINE)
+
+
+class EventTimeError(ValueError):
+    """An `event_time` the format does not allow. The message says why."""
+
+
+def event_moment(value: object, event_date: date) -> datetime | None:
+    """`event_time` as a moment, None when it is not given. Raises EventTimeError when it is not
+    an ISO 8601 time with an offset on the day of `event_date` (`docs/truth_format.md`, the table
+    of keys)."""
+    if value is None:
+        return None
+    try:
+        moment = (
+            value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+        )
+    except ValueError:
+        raise EventTimeError(f"event_time is not an ISO 8601 time: {value}") from None
+    if moment.tzinfo is None:
+        raise EventTimeError(f"event_time has no offset: {value}")
+    if moment.date() != event_date:
+        raise EventTimeError(
+            f"event_time {moment.isoformat()} is on another day than event_date {event_date}"
+        )
+    return moment
 
 
 @dataclass(frozen=True)
@@ -112,9 +145,13 @@ def latest_date(folder: Path) -> date | None:
 
 
 def example(folder: Path) -> str | None:
-    """The latest file of the folder, given to the agent as an example of the format."""
+    """The latest file of the folder, given to the agent as an example of the format, without
+    the market section and data sources a file from before 0.2.0 has."""
     files = _dated_files(folder)
-    return files[-1][1].read_text(encoding="utf-8") if files else None
+    if not files:
+        return None
+    text = files[-1][1].read_text(encoding="utf-8")
+    return _DATA_SOURCE.sub("", _MARKET_SECTION.sub("", text))
 
 
 def _front(path: Path) -> dict[str, Any]:

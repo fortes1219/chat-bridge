@@ -4,7 +4,7 @@ is started. No program is started."""
 import asyncio
 import json
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +51,7 @@ HAVE = channels.held_events(
             "Stored, not yet a file",
             date(2026, 11, 17),
             None,
+            datetime(2026, 11, 18, 4, 0, tzinfo=UTC),
         )
     ],
 )

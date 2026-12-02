@@ -3,9 +3,10 @@
 The agent gets the event's pages as numbered sources (`s1`, `s2`, …) and answers in a JSON schema
 built from the rules: the targets, markets, exposure words, significance values, headings and
 source ids are enums. Each item carries the id of its source and the passage of that source it
-rests on. The program checks the record again, and checks what a schema cannot: each passage is
-in its page (white space aside), each item is in its source's language, no quantity is left
-written with 萬, 億, 兆 or 碼 after a numeral, no item ends with its full stop inside a closing
+rests on. The program moves the full stop that ends an item inside its closing quotation mark to
+after the mark, then checks the record again, and checks what a schema cannot: each passage is in
+its page (white space aside), each item is in its source's language, no quantity is left written
+with 萬, 億, 兆 or 碼 after a numeral, no item still ends with a full stop inside a closing
 quotation mark, each conversion's original is in its page and its result in the file, the date is
 in the asked window.
 """
@@ -21,19 +22,20 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
-from chat_bridge.collect.markets import market_series
-from chat_bridge.collect.news_files import NewsFileError, event_moment
 from chat_bridge.collect.pages import Page
+from chat_bridge.price_history.markets import market_series
 from chat_bridge.truth.rules import Rules
 from chat_bridge.truth.truth_files import (
     Conversion,
+    EventTimeError,
     FolderEvent,
     Item,
     Section,
     SourceEntry,
     TruthFile,
+    event_moment,
 )
 
 PROMPT_FILE = Path(__file__).with_name("writing_prompt.md")
@@ -41,7 +43,11 @@ PROMPT_FILE = Path(__file__).with_name("writing_prompt.md")
 # such as 萬一 has no numeral before it.
 _UNCONVERTED = re.compile(r"[0-9０-９〇零一二兩三四五六七八九十百千半]\s?[萬億兆碼]")
 # Format section 4 b puts the full stop outside the quotation marks; none of the 71 sample files
-# ends an item with ." or 。」, and 280 end with ". or 」。.
+# ends an item with ." or 。」, and 280 end with ". or 」。. The agent often writes it inside (15
+# of 20 English quotations in the run of 2026-11-27), so the program moves the one full stop that
+# ends the item to after the mark; a quotation in the middle of the item is left as written.
+_STOP_TO_MOVE = re.compile(r"(?<!\.)([.。])([\"”」』])(\s*)$")
+# What the move leaves: the last dot of "..." before the mark, refused as before.
 _STOP_INSIDE_QUOTE = re.compile(r"[.。][\"”」』]\s*$")
 _HAN = re.compile(r"[㐀-䶿一-鿿]")
 _CITATION = re.compile(r"\[s\d+\]")
@@ -74,6 +80,13 @@ class _Item(_Strict):
     text: str
     source: str
     passage: str
+
+    @field_validator("text")
+    @classmethod
+    def _stop_outside(cls, text: str) -> str:
+        """Its closing full stop moved after the quotation mark it was inside, before any check
+        reads the item."""
+        return _STOP_TO_MOVE.sub(r"\2\1\3", text)
 
 
 class _Section(_Strict):
@@ -408,7 +421,7 @@ def _event_date(reply: RecordReply, window: Window) -> tuple[date | None, list[s
     )
     try:
         event_moment(reply.event_time, day)
-    except NewsFileError as error:
+    except EventTimeError as error:
         reasons.append(str(error))
     return day, reasons
 

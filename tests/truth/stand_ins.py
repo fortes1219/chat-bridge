@@ -6,18 +6,17 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any
 
-from chat_bridge.collect.closes import SeriesCloses
 from chat_bridge.collect.pages import Page
 from chat_bridge.truth.maker import EventOutcome, Maker
 from chat_bridge.truth.record import Window
 from chat_bridge.truth.rules import read_rules
-from tests.collect.test_moves import LISTED, SP500_CLOSES, TAIEX_CLOSES
 
-NOW = datetime(2026, 11, 26, 6, 0, tzinfo=UTC)
+# The day the event's pages were read.
+ACCESSED = date(2026, 11, 26)
 # The date the search or the sorting gave the event, and the dates it was asked for.
 FOUND_DATE = date(2026, 11, 24)
 WINDOW = Window(date(2026, 11, 18), date(2026, 11, 25))
@@ -152,26 +151,12 @@ class Program:
         return made
 
 
-def closes() -> dict[str, SeriesCloses]:
-    return {
-        "^TWII": SeriesCloses(
-            closes={date(2026, 11, day): close for day, close in TAIEX_CLOSES.items()}
-        ),
-        "^GSPC": SeriesCloses(
-            closes={date(2026, 11, day): close for day, close in SP500_CLOSES.items()}
-        ),
-    }
-
-
 def maker(folder: Path, program: Program, *, conversions: Path | None = None) -> Maker:
     return Maker(
         rules=read_rules(),
         folder=folder,
         program=program,  # type: ignore[arg-type]
         name="Claude Code",
-        closes=closes(),
-        listed=LISTED,
-        now=NOW,
         example=None,
         conversions_file=conversions,
     )
@@ -189,5 +174,6 @@ async def make(
         FOUND_DATE,
         pages,
         WINDOW,
+        ACCESSED,
         told.append if told is not None else lambda line: None,
     )

@@ -1,10 +1,10 @@
-"""`chat-bridge truth` over events `collect` stored, with a stand-in agent and fixed closes: each
-stored event made into a file from its stored pages only, what was collected removed once it is a
-file, the runs at once bounded, and a stop that leaves nothing half made."""
+"""`chat-bridge truth` over events `collect` stored, with a stand-in agent: each stored event made
+into a file from its stored pages only, what was collected removed once it is a file, the runs at
+once bounded, and a stop that leaves nothing half made."""
 
 import asyncio
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,9 +12,8 @@ import pytest
 
 from chat_bridge import cli
 from chat_bridge.chat.programs import Program as ProgramId
-from chat_bridge.collect import service, store
+from chat_bridge.collect import store
 from chat_bridge.truth import cli as truth_cli
-from tests.collect.test_moves import LISTED
 from tests.truth import stand_ins
 from tests.truth.stand_ins import CNA, FED, FOUND_DATE, PAGES, Program, record
 
@@ -39,11 +38,7 @@ def _stand_ins(
     places.truth.mkdir()
     monkeypatch.setattr(truth_cli, "choose_program", choose)
     monkeypatch.setattr(truth_cli, "PROGRAMS", {ProgramId.CLAUDE_CODE: program})
-    monkeypatch.setattr(truth_cli, "market_series", lambda: LISTED)
     monkeypatch.setattr(store, "collected_dir", lambda: places.collected)
-    monkeypatch.setattr(
-        service, "closes_for", lambda dates, now, listed: stand_ins.closes()
-    )
     return places
 
 
@@ -52,8 +47,9 @@ def _store(
     about: str = "The Fed",
     pages: Any = PAGES,
     found: date = FOUND_DATE,
+    collected: datetime | None = None,
 ) -> None:
-    store.store(places.collected, found, about, SINCE, UNTIL, pages)
+    store.store(places.collected, found, about, SINCE, UNTIL, pages, now=collected)
 
 
 def _truth(places: _Places, *options: str) -> int:
@@ -82,6 +78,24 @@ def test_a_stored_event_becomes_a_file_and_what_was_collected_is_removed(
     assert out.rstrip().endswith(
         f"Add them to the knowledge base: uv run chat-bridge ingest {places.truth}"
     )
+
+
+def test_each_source_is_accessed_on_the_day_collect_read_it_not_the_day_of_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    places = _stand_ins(monkeypatch, tmp_path, Program([record()]))
+    # 20:00 UTC on 2026-11-23: a day later in Taipei and the zones east of it.
+    read_at = datetime(2026, 11, 23, 20, 0, tzinfo=UTC)
+    _store(places, collected=read_at)
+
+    assert _truth(places) == cli.EXIT_OK
+
+    text = (places.truth / "2026-11-24-fed-holds-taiex-rises.md").read_text(
+        encoding="utf-8"
+    )
+    accessed = read_at.astimezone().date()
+    assert accessed != datetime.now().date()
+    assert text.count(f"    accessed: {accessed.isoformat()}\n") == 2
 
 
 def test_an_event_the_folder_has_is_removed_without_a_run(
