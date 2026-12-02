@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +15,8 @@ from chat_bridge.truth.maker import EventOutcome, Maker
 from chat_bridge.truth.record import Window
 from chat_bridge.truth.rules import read_rules
 
-NOW = datetime(2026, 11, 26, 6, 0, tzinfo=UTC)
+# The day the event's pages were read.
+ACCESSED = date(2026, 11, 26)
 # The date the search or the sorting gave the event, and the dates it was asked for.
 FOUND_DATE = date(2026, 11, 24)
 WINDOW = Window(date(2026, 11, 18), date(2026, 11, 25))
@@ -156,7 +157,6 @@ def maker(folder: Path, program: Program, *, conversions: Path | None = None) ->
         folder=folder,
         program=program,  # type: ignore[arg-type]
         name="Claude Code",
-        now=NOW,
         example=None,
         conversions_file=conversions,
     )
@@ -174,5 +174,6 @@ async def make(
         FOUND_DATE,
         pages,
         WINDOW,
+        ACCESSED,
         told.append if told is not None else lambda line: None,
     )

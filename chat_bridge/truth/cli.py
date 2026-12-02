@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
@@ -54,7 +53,6 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
         return 0
     chosen = await choose_program(None)
     name = PROGRAM_NAMES[chosen]
-    now = datetime.now(UTC).replace(microsecond=0)
     progress(
         f"Making {len(events)} stored events into files in {folder} with {name}, at most "
         f"{workers} runs at once. Each event is one run, two when its first record fails "
@@ -66,7 +64,6 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
         folder=folder,
         program=PROGRAMS[chosen],
         name=name,
-        now=now,
         example=example(folder),
         conversions_file=CONVERSIONS_FILE if in_sample else None,
         existing=folder_events(folder, min(event.event_date for event in events)),
@@ -94,7 +91,12 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
             else:
                 window = Window(event.since, event.until)
                 outcome = await maker.make(
-                    event.about, event.event_date, pages, window, tell
+                    event.about,
+                    event.event_date,
+                    pages,
+                    window,
+                    event.accessed(),
+                    tell,
                 )
             if outcome.kind != "refused":
                 # Made, or the folder has it: what was collected for it is not kept.

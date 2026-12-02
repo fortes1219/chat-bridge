@@ -148,7 +148,8 @@ requests and their dependencies were queried for feature 013 the same day: none.
 ### 9. Source fields
 
 - **Decision**: `url` is the page the command opened; `published` is the date trafilatura reads from
-  the page, `unknown` when there is none; `accessed` is the day of the run; `format` is `html`;
+  the page, `unknown` when there is none; `accessed` is the day the page was read (decision 26);
+  `format` is `html`;
   `publisher` and `lang` come from the record. Sources are numbered `s1`, `s2`, … in the order the
   event's pages were given, keeping only those an item cites.
 - **Rationale**: Format section 1's `sources` row: 「查不到發表日寫 unknown，不用讀取日頂替」.
@@ -352,6 +353,22 @@ The reviewer compared the two files of that run (below) with the 71 and found th
   company and its analyst (`[兆豐國際投顧, Mega International Investment Service, 黃國偉, Alex Huang]`).
   Telling a person's name from a company's needs a model run or a list of names, and the project
   has no such list.
+
+## Decisions after the reviewer's check of a run on 2026-12-02
+
+The two events stored on 2026-11-27 were made into files again on 2026-12-02, with the prompt,
+format text and example of spec 021's T012.
+
+### 26. `accessed` is the day `collect` read the page
+
+- **Decision**: A source's `accessed` is the day its page was read: the moment `collect` stored
+  the event (`collected` in `event.json`), as a date in the computer's time zone. It is no longer
+  the day `truth` runs.
+- **Rationale**: Decision 9 was made when one command read the pages and wrote the file on the
+  same day. Since decision 15 `truth` can run days later: the run's two files said
+  `accessed: 2026-12-02` for pages read on 2026-11-27 (`collected: 2026-11-27T04:01:53+00:00`).
+  The date was also taken in UTC, so a run in Taipei before 08:00 wrote the day before. The 71
+  files' sources were read on 2026-11-18 and say so.
 
 ## Not verified
 

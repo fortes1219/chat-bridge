@@ -2,7 +2,7 @@
 stored events of the collected folder."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -12,10 +12,13 @@ from chat_bridge.collect.store import StoredEvent, StoreError
 from tests.truth.stand_ins import CNA, FED, FOUND_DATE, PAGES
 
 SINCE = date(2026, 11, 18)
+COLLECTED = datetime(2026, 11, 27, 4, 1, 53, tzinfo=UTC)
 
 
 def test_an_event_is_stored_with_its_pages_text_and_read_back(tmp_path: Path) -> None:
-    folder = store.store(tmp_path, FOUND_DATE, "The Fed holds", SINCE, None, PAGES)
+    folder = store.store(
+        tmp_path, FOUND_DATE, "The Fed holds", SINCE, None, PAGES, now=COLLECTED
+    )
 
     assert folder is not None
     assert sorted(path.name for path in folder.iterdir()) == [
@@ -25,12 +28,13 @@ def test_an_event_is_stored_with_its_pages_text_and_read_back(tmp_path: Path) ->
     ]
     assert folder.name.startswith("2026-11-24-") and len(folder.name) == 23
     (event,) = store.stored_events(tmp_path)
-    assert (event.event_date, event.about, event.since, event.until) == (
-        FOUND_DATE,
-        "The Fed holds",
-        SINCE,
-        None,
-    )
+    assert (
+        event.event_date,
+        event.about,
+        event.since,
+        event.until,
+        event.collected,
+    ) == (FOUND_DATE, "The Fed holds", SINCE, None, COLLECTED)
     assert event.read_pages() == PAGES
     # Nothing is left beside it.
     assert [path.name for path in tmp_path.iterdir()] == [folder.name]
@@ -73,7 +77,7 @@ def test_only_a_stored_event_of_the_folder_is_removed(
     other = root / name
     other.mkdir(parents=True)
     (other / "keep.txt").write_text("x", encoding="utf-8")
-    event = StoredEvent(other, FOUND_DATE, "x", None, None)
+    event = StoredEvent(other, FOUND_DATE, "x", None, None, COLLECTED)
 
     with pytest.raises(StoreError, match="not an event stored"):
         store.remove(root, event)

@@ -14,7 +14,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
@@ -92,7 +92,6 @@ class Maker:
     folder: Path
     program: AnsweringProgram
     name: str
-    now: datetime
     example: str | None
     # Where the number conversions are recorded; None to record none.
     conversions_file: Path | None
@@ -114,6 +113,7 @@ class Maker:
         about: str,
         sources: tuple[Source, ...],
         window: Window,
+        accessed: date,
         held: list[FolderEvent],
         tell: Callable[[str], None],
     ) -> Record | FolderEvent:
@@ -145,7 +145,7 @@ class Maker:
             if same is not None:
                 return same
             made, reasons = record.check_record(
-                reply, sources, self.rules, window, self.now.date()
+                reply, sources, self.rules, window, accessed
             )
             if made is not None:
                 return made
@@ -162,11 +162,12 @@ class Maker:
         event_date: date,
         pages: tuple[Page, ...],
         window: Window,
+        accessed: date,
         tell: Callable[[str], None] = lambda line: None,
     ) -> EventOutcome:
-        """Write the event of `event_date` from its pages, unless the folder has it: a file
-        citing all its pages, or a file of that date the agent says it is. `tell` is told what
-        happens to this event."""
+        """Write the event of `event_date` from its pages, read on `accessed`, unless the folder
+        has it: a file citing all its pages, or a file of that date the agent says it is. `tell`
+        is told what happens to this event."""
         if not pages:
             return EventOutcome(about, "refused", "it has no page")
         held = self.held(pages)
@@ -179,7 +180,7 @@ class Maker:
         )
         same_day = [one for one in self.existing if one.event_date == event_date]
         try:
-            made = await self._record(about, sources, window, same_day, tell)
+            made = await self._record(about, sources, window, accessed, same_day, tell)
             if isinstance(made, FolderEvent):
                 return EventOutcome(
                     about, "unchanged", f"the folder has it: {made.path.name}"

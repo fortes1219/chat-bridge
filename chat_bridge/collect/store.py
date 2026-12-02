@@ -73,6 +73,13 @@ class StoredEvent:
     # The dates the event was asked for.
     since: date | None
     until: date | None
+    # When its pages were read.
+    collected: datetime
+
+    def accessed(self) -> date:
+        """The day its pages were read, in this computer's time zone: a source's `accessed` in
+        the file `truth` makes, which may be days later."""
+        return self.collected.astimezone().date()
 
     def read_pages(self) -> tuple[Page, ...]:
         """The event's pages with their text. Raises StoreError."""
@@ -178,6 +185,7 @@ def stored_events(root: Path, since: date | None = None) -> list[StoredEvent]:
                     event.about,
                     _day(event.since),
                     _day(event.until),
+                    datetime.fromisoformat(event.collected),
                 )
             )
         except (OSError, ValueError, ValidationError) as error:

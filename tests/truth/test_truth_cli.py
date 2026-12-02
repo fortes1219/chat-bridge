@@ -4,7 +4,7 @@ once bounded, and a stop that leaves nothing half made."""
 
 import asyncio
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -47,8 +47,9 @@ def _store(
     about: str = "The Fed",
     pages: Any = PAGES,
     found: date = FOUND_DATE,
+    collected: datetime | None = None,
 ) -> None:
-    store.store(places.collected, found, about, SINCE, UNTIL, pages)
+    store.store(places.collected, found, about, SINCE, UNTIL, pages, now=collected)
 
 
 def _truth(places: _Places, *options: str) -> int:
@@ -77,6 +78,24 @@ def test_a_stored_event_becomes_a_file_and_what_was_collected_is_removed(
     assert out.rstrip().endswith(
         f"Add them to the knowledge base: uv run chat-bridge ingest {places.truth}"
     )
+
+
+def test_each_source_is_accessed_on_the_day_collect_read_it_not_the_day_of_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    places = _stand_ins(monkeypatch, tmp_path, Program([record()]))
+    # 20:00 UTC on 2026-11-23: a day later in Taipei and the zones east of it.
+    read_at = datetime(2026, 11, 23, 20, 0, tzinfo=UTC)
+    _store(places, collected=read_at)
+
+    assert _truth(places) == cli.EXIT_OK
+
+    text = (places.truth / "2026-11-24-fed-holds-taiex-rises.md").read_text(
+        encoding="utf-8"
+    )
+    accessed = read_at.astimezone().date()
+    assert accessed != datetime.now().date()
+    assert text.count(f"    accessed: {accessed.isoformat()}\n") == 2
 
 
 def test_an_event_the_folder_has_is_removed_without_a_run(
