@@ -8,7 +8,8 @@ after the mark, then checks the record again, and checks what a schema cannot: e
 its page (white space aside), each item is in its source's language, no quantity is left written
 with 萬, 億, 兆 or 碼 after a numeral, no item still ends with a full stop inside a closing
 quotation mark, each conversion's original is in its page and its result in the file, the date is
-in the asked window.
+in the asked window, and the record is within the format's length ceilings. The agent may instead
+say that the pages hold nothing on the collection targets.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 from chat_bridge.collect.pages import Page
 from chat_bridge.price_history.markets import market_series
-from chat_bridge.truth.rules import Rules
+from chat_bridge.truth.rules import Rules, is_chinese
 from chat_bridge.truth.truth_files import (
     Conversion,
     EventTimeError,
@@ -49,6 +50,13 @@ _UNCONVERTED = re.compile(r"[0-9０-９〇零一二兩三四五六七八九十�
 _STOP_TO_MOVE = re.compile(r"(?<!\.)([.。])([\"”」』])(\s*)$")
 # What the move leaves: the last dot of "..." before the mark, refused as before.
 _STOP_INSIDE_QUOTE = re.compile(r"[.。][\"”」』]\s*$")
+# Said once with the reasons of a record over a ceiling: told only the ceiling, the agent cut to just
+# under it (91% to 95% of the items' characters in the run of 2026-12-04).
+TRIM = (
+    "Over a ceiling: drop the items that matter least and the items that repeat another, until "
+    "the record is near the medians in the format's table of length ceilings; a ceiling is not "
+    "a target"
+)
 _HAN = re.compile(r"[㐀-䶿一-鿿]")
 _CITATION = re.compile(r"\[s\d+\]")
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -110,6 +118,7 @@ class _Conversion(_Strict):
 
 class RecordReply(_Strict):
     same_as: str | None
+    no_material: str | None
     title: str
     slug: str
     event_date: str
@@ -157,6 +166,7 @@ def record_schema(rules: Rules, ids: list[str], held: list[str]) -> dict[str, An
         {
             # A nullable enum, written as Codex's issue labeler writes its product.
             "same_as": {"type": ["string", "null"], "enum": [*held, None]},
+            "no_material": {"type": ["string", "null"]},
             "title": _string(),
             "slug": _string(),
             "event_date": _string(),
@@ -208,17 +218,22 @@ def _market_closes() -> str:
     )
 
 
-def system_prompt(rules: Rules, example: str | None) -> str:
-    """The agent's instructions, the two docs as its rules, the markets' closes, and one file as an
-    example."""
+def system_prompt(
+    rules: Rules, examples: Sequence[str], publishers: Sequence[str]
+) -> str:
+    """The agent's instructions, the two docs as its rules, the markets' closes, the folder's
+    latest files as examples, and the publisher names its files use."""
     parts = [
         _prompt(),
         f"<format>\n{rules.format_text}\n</format>",
         f"<vocabulary>\n{rules.vocabulary_text}\n</vocabulary>",
         f"<markets>\n{_market_closes()}\n</markets>",
     ]
-    if example is not None:
-        parts.append(f"<example>\n{example}\n</example>")
+    if examples:
+        shown = "\n".join(f"<example>\n{one}\n</example>" for one in examples)
+        parts.append(f"<examples>\n{shown}\n</examples>")
+    if publishers:
+        parts.append("<publishers>\n" + "\n".join(publishers) + "\n</publishers>")
     return "\n\n".join(parts) + "\n"
 
 
@@ -252,9 +267,14 @@ def question(
     for source in sources:
         page = source.page
         published = page.published.isoformat() if page.published else "unknown"
+        author = (
+            f" author={json.dumps(page.author, ensure_ascii=False)}"
+            if page.author
+            else ""
+        )
         parts.append(
             f'<source id="{source.id}" url="{page.url}" site="{page.site}" '
-            f'published="{published}">\n{page.text}\n</source>'
+            f'published="{published}"{author}>\n{page.text}\n</source>'
         )
     if again is not None:
         parts.append(
@@ -279,6 +299,27 @@ def same_as(reply: dict[str, Any], held: Sequence[FolderEvent]) -> FolderEvent |
 
 
 @dataclass(frozen=True)
+class NoMaterial:
+    """The agent's reason the event's pages hold nothing on the collection targets."""
+
+    reason: str
+
+
+def no_material(reply: dict[str, Any]) -> NoMaterial | None:
+    """The reason the agent gives that there is nothing to write, when it gives one and writes no
+    item. A reason given beside items is a record the checks refuse."""
+    reason = reply.get("no_material")
+    if not isinstance(reason, str) or not reason.strip():
+        return None
+    sections = reply.get("sections")
+    if isinstance(sections, list) and any(
+        isinstance(section, dict) and section.get("items") for section in sections
+    ):
+        return None
+    return NoMaterial(reason.strip())
+
+
+@dataclass(frozen=True)
 class Record:
     """A record that passed the program's checks, with each item's passage for the second
     reader."""
@@ -291,7 +332,7 @@ class Record:
 
 def _language_fits(text: str, lang: str) -> bool:
     has_han = _HAN.search(text) is not None
-    return has_han if lang.lower().startswith("zh") else not has_han
+    return has_han if is_chinese(lang) else not has_han
 
 
 class _Checker:
@@ -398,6 +439,70 @@ class _Checker:
             self.no("the record has no item")
         return labelled
 
+    def lengths(self, labelled: list[tuple[str, _Item]]) -> None:
+        """Each of the format's length ceilings the record passes, with its count, and when one
+        is passed, what to do about it."""
+        reply, limits = self.reply, self.rules.limits
+        reasons_before = len(self.reasons)
+        names = [name for group in reply.keyword_groups for name in group]
+        counted = (
+            (
+                "the title has",
+                len(reply.title.strip()),
+                limits.title_chars,
+                "characters",
+            ),
+            ("the record has", len(set(reply.targets)), limits.targets, "targets"),
+            (
+                "the record has",
+                len(set(reply.exposure)),
+                limits.exposure,
+                "exposure words",
+            ),
+            ("the record has", len(reply.tickers), limits.tickers, "tickers"),
+            (
+                "the record has",
+                len(reply.keyword_groups),
+                limits.keyword_groups,
+                "keyword groups",
+            ),
+            (
+                "the keyword groups have",
+                sum(len(name) for name in names),
+                limits.keyword_chars,
+                "characters together",
+            ),
+        )
+        for subject, count, ceiling, what in counted:
+            if count > ceiling:
+                self.no(f"{subject} {count} {what}; at most {ceiling}")
+        if len(labelled) > limits.items:
+            self.no(f"the record has {len(labelled)} items; at most {limits.items}")
+        for section in self.reply.sections:
+            section_most = limits.per_section.get(section.heading)
+            if section_most is not None and len(section.items) > section_most:
+                self.no(
+                    f"{section.heading} has {len(section.items)} items; "
+                    f"at most {section_most}"
+                )
+        total = chinese = 0
+        for _, item in labelled:
+            length = len(item.text.strip())
+            total += length
+            if is_chinese(self.langs.get(item.source, "")):
+                chinese += length
+        if total > limits.item_chars:
+            self.no(
+                f"the items have {total} characters together; at most {limits.item_chars}"
+            )
+        if chinese > limits.item_chars_zh:
+            self.no(
+                f"the items from Chinese sources have {chinese} characters together; "
+                f"at most {limits.item_chars_zh}"
+            )
+        if len(self.reasons) > reasons_before:
+            self.no(TRIM)
+
     def conversions(self, written: str) -> None:
         for number, one in enumerate(self.reply.conversions, 1):
             label = f"conversion {number} ({one.original})"
@@ -442,6 +547,13 @@ def check_record(
     if parsed.same_as is not None:
         # One of the folder's files is taken before the checks (`same_as`); any other is not.
         checker.no(f"same_as names no file of the folder: {parsed.same_as}")
+    if parsed.no_material is not None and parsed.no_material.strip():
+        # A reason with no item is taken before the checks (`no_material`); one beside items is
+        # a record that says two things.
+        checker.no(
+            "no_material gives a reason while the record has items; give either the reason "
+            "with no item, or the items with no_material null"
+        )
     day, date_reasons = _event_date(parsed, window)
     checker.reasons += date_reasons
     checker.lists()
@@ -450,6 +562,7 @@ def check_record(
     labelled = checker.sections()
     for label, item in labelled:
         checker.item(label, item)
+    checker.lengths(labelled)
     written = flat(" ".join([parsed.title, *(item.text for _, item in labelled)]))
     checker.conversions(written)
     if checker.reasons or day is None:

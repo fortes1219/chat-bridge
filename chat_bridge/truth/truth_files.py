@@ -43,6 +43,9 @@ _MARKET_SECTION = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 _DATA_SOURCE = re.compile(r"^  - id: d\d+\n(?:    .*\n)*", re.MULTILINE)
+# How many of the folder's latest files the agent is shown: the low end of "Include 3–5 examples"
+# (Anthropic's prompting best practices).
+EXAMPLES = 3
 
 
 class EventTimeError(ValueError):
@@ -144,14 +147,32 @@ def latest_date(folder: Path) -> date | None:
     return files[-1][0] if files else None
 
 
-def example(folder: Path) -> str | None:
-    """The latest file of the folder, given to the agent as an example of the format, without
-    the market section and data sources a file from before 0.2.0 has."""
-    files = _dated_files(folder)
-    if not files:
-        return None
-    text = files[-1][1].read_text(encoding="utf-8")
-    return _DATA_SOURCE.sub("", _MARKET_SECTION.sub("", text))
+def examples(folder: Path, count: int = EXAMPLES) -> tuple[str, ...]:
+    """The folder's latest `count` files, oldest first, given to the agent as examples of the
+    format, without the market section and data sources a file from before 0.2.0 has."""
+    if count < 1:
+        return ()
+    return tuple(
+        _DATA_SOURCE.sub("", _MARKET_SECTION.sub("", path.read_text(encoding="utf-8")))
+        for _, path in _dated_files(folder)[-count:]
+    )
+
+
+def publishers(folder: Path) -> tuple[str, ...]:
+    """The publisher names the folder's files give their news sources, each once and in the
+    order first met, without what follows 「（」 (a reporter, or the wire a site carries)."""
+    names: dict[str, None] = {}
+    for _, path in _dated_files(folder):
+        sources = _front(path).get("sources")
+        for entry in sources if isinstance(sources, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            if not str(entry.get("id", "")).startswith(SOURCE_PREFIX):
+                continue
+            name = str(entry.get("publisher", "")).split("（", 1)[0].strip()
+            if name:
+                names[name] = None
+    return tuple(names)
 
 
 def _front(path: Path) -> dict[str, Any]:

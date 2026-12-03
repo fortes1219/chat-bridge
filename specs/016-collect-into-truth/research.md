@@ -405,6 +405,257 @@ format text and example of spec 021's T012.
   quoted items have it. A quotation that ends with an abbreviation (`U.S."`) would lose the
   abbreviation's dot inside the mark (`U.S".`). None of the 71 files or the two runs has one.
 
+## Decisions after the reviewer's check of 2026-12-03
+
+`collect --until 2026-12-01` stored 33 events (one search run, 756 seconds), and `truth --limit 3`
+made the three of 11-18 in three runs (445 seconds). Every item rested on its page, but the files
+were not written as the 71 were:
+
+| | The 71 files | The three of 2026-12-03 |
+|---|---|---|
+| Items per file | median 6, 9 in 10 at 11 or fewer, at most 19 | 45, 47, 15 |
+| Items' characters per file | median 629, 9 in 10 at 1,199 or fewer, at most 1,948 | 9,648, 8,536, 3,144 |
+| Characters of an item from an English source | median 115, 9 in 10 at 190 or fewer, at most 263 | median 208, at most 497 |
+| Characters of an item from a Chinese source | median 44, 9 in 10 at 73 or fewer, at most 121 | median 64.5, at most 95 |
+| `## 事件發生` | median 3, at most 6 | 21, 5, 9 |
+| `## 影響股市證據` | median 1, at most 9 | 6, 11, 0 |
+| `## 相關標的` | median 1, at most 10 | 8, 15, 1 |
+| `## 後續與不同說法` (in 32 of the 71) | median 1.5, at most 6 | 10, 16, 5 |
+
+Measured with a script that reads each file's items: the lines that start with `- ` under a
+section other than the market section, without the `- ` and the trailing `[sN]`, counted in
+characters, with the item's language taken from its source's `lang`. A section with only a note
+counts 0 items.
+
+The front matter grew too (the reviewer measured it first; recounted here):
+
+| | The 71 files | The three of 2026-12-03 |
+|---|---|---|
+| Title's characters | median 38, 9 in 10 at 63 or fewer, at most 96 | 63, 78, 54 |
+| `targets` | median 2, 9 in 10 at 2, at most 3 | 2, 5, 2 |
+| `exposure` | median 3, 9 in 10 at 5 or fewer, at most 7 | 7, 9, 5 |
+| `tickers` | median 1, 9 in 10 at 4 or fewer, at most 8 | 0, 7, 0 |
+| Keyword groups | median 10, 9 in 10 at 16 or fewer, at most 27 | 21, 22, 12 |
+| Keyword names' characters together | median 123, 9 in 10 at 195 or fewer, at most 346 | 490, 390, 290 |
+
+The FOMC minutes file wrote the 10-to-2 vote three times, once per source. The stock market file
+listed Target's same-store sales, Brent, gold, silver, bitcoin and Samsung. The minutes' view of
+asset prices went under `## 影響股市證據`, which format section 2 says is not market evidence.
+One publisher was written 中央通訊社 where 41 of the folder's sources write 中央社. The writing
+question gives no length and no way to choose, and it says "Each item states one fact, from one
+source", which reads as one item per source. The run gave the agent one example file of 8 items,
+and the agent still wrote 45, 47 and 15.
+
+Two lookups were made apart and set side by side. Each source below that was reopened for this
+feature gives its commit and line.
+
+### 28. The shape stays: one model run per event, the program checks before it writes
+
+- **Decision**: Keep the shape of decision 16, and add the four things that follow (decisions 29
+  to 32).
+- **Rationale**: The maintainer chose it on 2026-12-03, from the two shapes the lookups found.
+  Shape one is one run per item, with the program taking a structured reply:
+  `karpathy/hn-time-capsule@ca02ebb:pipeline.py:541-588` and `:591-642`, and
+  `grbtm/news-briefing-generator@e487450`. Shape two is an agent that reads the stored files and
+  writes the target file itself, checked afterwards:
+  `Astro-Han/karpathy-llm-wiki@eafcc77:SKILL.md:39-41` and `:128`;
+  `ericblue/curated-post-digest@dc98910:Makefile:181-183`; the loop of one headless run per file in
+  Claude Code's best practices (`code.claude.com/docs/en/best-practices.md:552-562`, read
+  2026-12-03). The 71 files were written the second way, by two sessions reading pages. The
+  lookups found the same remedies for length, choice, names and dates in both shapes. Changing
+  the shape does not by itself make a file shorter.
+- **Alternatives considered**: An agent with tools to read and write files, one event per run.
+  It costs more turns per event, and its checks run after the file is written. The maintainer
+  kept the present shape.
+
+### 29. Ceilings in the format, counted by the program, a record over one asked again
+
+- **Decision**: `docs/truth_format.md` gets a table of length ceilings, and the program reads it
+  as it reads the table of keys. The ceilings are the size 9 in 10 of the 71 files are within: 11
+  items per file; 1,199 characters of all items together, and 498 of the items from Chinese
+  sources among them, each item counted in its cited source's language; a title of 63
+  characters, 5 exposure words, 16 keyword groups and 195 characters of keyword names together; and the largest the 71 have
+  for 3 targets, 8 tickers, and 6, 9, 10 and 6 items in the four sections. One item's length is
+  not held. A record over any ceiling gets one reason per ceiling passed, naming the count and
+  the ceiling, and goes back once with the other reasons (decision 4). The doc says these are
+  ceilings, not targets, and gives the 71's medians beside them.
+- **Rationale**: tech-news-digest writes its ceilings into the agent's instructions, has a
+  program count them, and sends the agent back until they pass
+  (`draco-agent/tech-news-digest@c3aeafb:references/digest-prompt.md:90`, "Mode Policy — Caps,
+  Not Quotas"; `:92`, "Trim or drop lower-value material rather than exceed the ceiling. These are
+  ceilings, never fill targets"; `:104`, "Never fill with weak items … safety bounds, not targets";
+  `:144`, "Fix every error and rerun until passing. A missing/failing validator blocks delivery").
+  A number in the prompt alone was not enough here: the one example had 8 items. Claude Code's
+  best practices: "If it's a rule that can't bend, turn it into a hook or a deny rule"
+  (`best-practices.md:616`). The schema cannot carry the ceilings: a lookup read that Anthropic's
+  structured outputs refuse `maxItems` and `maxLength` with an error 400, while OpenAI's strict
+  mode takes `maxItems` but not string length (not reopened here). In the format, the ceilings
+  reach the agent with the rest of the format, and changing them changes no program (FR-002).
+  The front matter is held the same way because it is read too: the keyword groups become one
+  search entry per file (`chat_bridge/ingest/service.py:295-297`), so a file with more names
+  matches more questions. curated-post-digest bounds its tags the same way: "For each post,
+  generate **1-3 tags**" and "Limit to 1-3 tags per post … Don't force 3 tags if 1-2 are
+  sufficient" (`ericblue/curated-post-digest@dc98910:agents/weekly_digest_agent.md:101`,
+  `:148-150`).
+- **Why the 90th percentile, after two runs**: the first version took the 71's largest values.
+  In the runs of 2026-12-04 the agent wrote up to the number it was given. The minutes came back
+  at 1,902 characters on the first try, against a ceiling of 1,948, where the 71's like file of
+  10-28 has 936. A ceiling is the size every new file may reach, so it is set to the size most of
+  the 71 have, not to their one longest file.
+- **Why per language**: a third round held all items to one 1,199 and wrote three English events
+  near their like files, but no Chinese event ran under it. The 71's items from Chinese sources
+  come to a median of 295 and a 90th percentile of 498 characters per file (25 files); from other
+  sources, 808.5 and 1,378 (48 files). Chinese takes fewer characters for the same fact, so one
+  number was 2.4 times the Chinese 90th percentile; the two Taiwan trading days the command wrote
+  before any ceiling had 3,649 and 3,414 characters, where the 71's Taiwan trading days of 11-12
+  to 11-17 have 207 to 274. So the Chinese items get their own ceiling, the same rule applied to
+  them.
+- **Why one total as well**: a fourth round held each language apart (Chinese 498, other 1,378).
+  The Taiwan day came to 406 Chinese characters, between the 71's Chinese median and 90th
+  percentile. But the minutes cited CNA too and came to 1,414 together, more than either ceiling;
+  held apart, a file with both kinds of source could reach 1,876, and the command's US events
+  mostly have a CNA page. So all items are held to the one total of the third round, 1,199 (the
+  71's 90th percentile over all items), and the Chinese items within it to 498. No sum of two
+  allowances is left, and nothing new is counted. The cost: 7 of the 71 have more than 1,199
+  characters of items, 4 of them Fed events (11-10 Waller and Bowman, 08-28 Warsh, 06-17 and
+  07-29 FOMC), and 2 more than 498 of Chinese items (07-17 and 11-06); no new file will be that
+  long.
+- **Why one item's length is not held**: in the second run the Waller event was refused twice
+  for one item, 353 and then 275 characters against 263, and left without a file, both runs
+  spent. tech-news-digest gives an item's length in sentences, "Each item gets 2–3 concise
+  sentences" (`digest-prompt.md:98`). A lookup read that its validator holds the whole report's
+  characters, its items and each section's items, and one line's length only for a one-line
+  release note (`scripts/validate-digest.py:322`; not reopened here). The format now says an item
+  is one or two short sentences, with the 71's median lengths beside it, and the file's total is
+  held.
+- **No precedent found for this part**: taking the ceilings from a percentile of the records
+  already made. Those are this feature's own numbers, measured as described above.
+- **Alternatives considered**: The 71's largest values: the agent wrote up to them. The program
+  keeping the first items within a budget and dropping the rest, as one practitioner keeps the
+  top-scored articles: no precedent was found on records in sections, and in the second run the
+  agent itself, asked again, kept the reporter's reason for the stock move where cutting by
+  position would have dropped it. Ceilings only in the prompt: what failed. Ceilings as
+  constants in the program: the agent would not see them, and they would not change with the
+  format.
+
+### 30. Write what bears on the targets, the most significant first, each fact once
+
+- **Decision**: The writing question says to write only what bears on the collection targets,
+  the most significant first, and to write each fact once from its best source (official and
+  company sources first, as format section 5 says) when several sources report it. It says to
+  put each item under the section that format section 2 gives it. It replaces "Each item states
+  one fact, from one source" with "Each item states one fact and cites the one source it is taken
+  from".
+- **Rationale**: news-briefing-generator: "Write 5-15 sentences depending on information density
+  and complexity" and "Organize information by importance (most significant first)"
+  (`grbtm/news-briefing-generator@e487450:src/news_briefing_generator/prompt/summarization/article.py:15`,
+  `:28`); "Ensure that each sentence presents new information and avoids repeating previously
+  stated facts or ideas" (`.../summarization/topic.py:29`). tech-news-digest: "One event has one
+  home; combine authoritative corroborating links there … Never repeat an item just to fill a
+  different section" (`digest-prompt.md:86`).
+- **Alternatives considered**: A separate run that ranks the facts first, as one practitioner
+  did: one more run per event.
+- **After the run of 2026-12-04**: the files came back at 91% to 95% of the ceiling of the
+  items' characters (1,778, 1,856 and 1,852), the minutes' own words on asset prices again
+  under `## 影響股市證據`, two items for one price move, exposure words a page mentions in
+  passing, and keyword groups that are quoted phrases or hold two things. So the question now
+  says what usually goes in and how much: the 71's medians in the table, rarely more than
+  their 90th percentiles, as tech-news-digest gives an aim besides its ceilings ("Aim for 3–5
+  substantive items per topic when evidence supports them, never a mandatory quota. Each item
+  gets 2–3 concise sentences", `digest-prompt.md:98`); a policy document's own words about
+  markets under `## 事件發生`, as `2026-11-13-fed-financial-stability-report-ai.md` puts its
+  report; items that say the same thing are one; exposure words and tickers the event is
+  about; one thing per keyword group (format section 1). A record over a ceiling is also told,
+  once, to drop what matters least until it is near the medians (`TRIM`), as tech-news-digest
+  says "Trim or drop lower-value material rather than exceed the ceiling" (`:92`); told only
+  the ceiling, the agent had cut to just under it.
+
+### 31. Three of the folder's latest files as examples, and the publisher names it uses
+
+- **Decision**: The agent is given the folder's three latest files (by `event_date`, then name)
+  between `<examples>` tags, each in `<example>` tags, without the market section and data
+  sources of files from before 0.2.0. It is also given the publisher names that the folder's
+  files give their page sources (`s` ids), each once, without what follows 「（」. The writing
+  question says to write the site's name as the list writes it, followed in 「（）」 by what the
+  source's author or the byline in its text shows, as the examples do: the reporters
+  (中央社（記者某某）, which CNA's text gives in its dateline), or for a story a site carries from a
+  wire, the wire and its reporters; with neither, the name alone. Both are read once per run, as
+  the one example was.
+- **Rationale**: "Include 3–5 examples for best results", examples "Relevant" and "Diverse", and
+  "multiple examples in `<examples>` tags"
+  (`platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md:84-94`,
+  read 2026-12-03). tech-news-digest reads its recent reports before it writes
+  (`digest-prompt.md:39`). curated-post-digest gives the agent the names already in use, so that
+  it does not make new ones: "follow these guidelines to avoid tag proliferation" and "Only
+  create new tags when content is very specific, novel, or cannot be categorized using existing
+  …" (`ericblue/curated-post-digest@dc98910:agents/weekly_digest_agent.md:101`, `:110`). Three is
+  the low end of Anthropic's range. The three latest files today, as given to the agent, are
+  1,923, 957 and 2,202 characters long, with 7, 5 and 8 items. Once this command has written files
+  into the folder, the next run's three examples are files it wrote itself; the ceilings keep
+  them within the 71's range. The folder's page sources today use 51 publisher names, about 780
+  characters one per line. Of the 71 files' 111 page sources, 86 write something after 「（」:
+  37 of the 40 CNA sources the reporter (中央社（記者某某）); the sites that carry a wire's story
+  the wire and often its reporters (「WIS（Associated Press，Stan Choe）」); a company's filing its
+  form (「TSMC（SEC Form 6-K）」).
+- **No precedent found for this part**: a fixed list of publisher names. The list is the tag
+  precedent applied to publishers. Choosing examples that resemble the event was not found
+  either, so the latest are taken. A lookup reported that examples can be copied into the output
+  as if they were input (langextract README, not reopened); the check that each passage is in its
+  page refuses an item taken from an example.
+- **Alternatives considered**: Five examples: two more files in every run. All the
+  folder's publisher values, with the reporter after 「（」: about 4,500 characters, most of them
+  reporters' names.
+
+### 32. An event with nothing on the targets is not written; `published` stays the page's own
+
+- **Decision**: The record has `no_material`: null, or the reason the pages hold nothing on the
+  collection targets. With a reason and no item, no file is written, the run names the event
+  with the reason and its page addresses, and its stored folder is removed, as for an event the
+  folder has. A reason beside items says two things, so the record is refused and asked again.
+  `published` stays the date the page's markup gives (decision 9).
+- **Rationale**: "No material — adds no knowledge beyond what the wiki already holds. Keep the raw
+  file, log it (see Post-Ingest), and stop. Do not force an article out of a thin source"
+  (`Astro-Han/karpathy-llm-wiki@eafcc77:SKILL.md:71`). Here what was collected is removed once an
+  event is done (decision 17), and the run's lines are the log. (The USTR agricultural working
+  group meeting of 11-25 was first taken for such an event. The run of 2026-12-04 wrote it as a
+  background event under target 3, as the 71 write 2026-11-09 and 2026-09-25, both China files
+  with no market reaction; that reading stands.) On `published`: of the 120 pages stored on
+  2026-12-03, 32 show their markup's date in the text the program keeps (CNA 27 of 33, CNBC 3 of 24, Focus Taiwan, UDN, Al Jazeera,
+  cnyes and the Star-Advertiser none). A date the agent had to find in that text would make most
+  dates `unknown`, which format section 1 allows only when no date is found. The live pages give
+  the evening before their trading day, and two BEA pages give 2026-02-12. These dates come from
+  the collecting step, so its fix handles them (T041). htmldate's latest-date setting gives the
+  same dates for them (measured on 2026-12-03). What the pages hold, read on 2026-12-03: the CNBC
+  live page of 11-18 is a `LiveBlogPosting` in its JSON-LD, with `coverageStartTime`
+  2026-11-17T23:04:13+0000 and `coverageEndTime` 2026-11-18T21:00:46+0000; the BEA GDP page gives
+  "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday, November 25, 2026" in a release-date field
+  that the extracted text leaves out. htmldate 1.11.0 reads `datePublished`, `dateCreated` and
+  `dateModified`; trafilatura 2.4.0 reads a `LiveBlogPosting` only for its updates
+  (`json_metadata.py:297-300`). Who dates a live page by its coverage, and how others read a date
+  that only such a field gives, is looked up before T041 is written.
+- **Alternatives considered**: Keeping an event with no material stored: every later run would
+  ask again, at the cost of a run each time. The run names its page addresses instead, so that
+  an event the agent dropped wrongly comes back with `collect <address> …` (one sorting run)
+  rather than another search of the channels. The agent writing `published` with the passage
+  that dates it: refused for the measure above.
+
+### 33. Each page keeps its author, and the agent sees it
+
+- **Decision**: `collect` keeps each page's `author` as trafilatura's metadata gives it, or none,
+  in `event.json` beside the page's title, site and date. `truth` gives it to the agent as an
+  `author` attribute of the page's source tag. A page stored before this has none.
+- **Rationale**: Format section 5 writes a site that carries a wire's story as 「轉載站（原通訊社）」,
+  and 26 of the 71 files' sources are written so. The text the program keeps leaves the byline
+  out, so the agent wrote the Star-Advertiser's Reuters story as "Honolulu Star-Advertiser". On
+  2026-12-03 the installed trafilatura 2.4.0 gave that page `author` "Reuters", `sitename`
+  "Honolulu Star-Advertiser", and the CNBC live page its three reporters. trafilatura drops a
+  one-word author from meta tags, then lets the JSON-LD set it again
+  (`trafilatura/metadata.py:595-596`, `:598-602`); "Reuters" came that way. The author is a field
+  of the `Document` the same call already returns (`settings.py:239`), so no request and no
+  package is added.
+- **Alternatives considered**: Telling the agent the wires each site carries: the channel list's
+  notes say it for one site only, and a page says it for itself.
+
 ## Not verified
 
 - langextract issue 289 and the AWS post were reported by lookups and not reopened here.
@@ -414,6 +665,78 @@ format text and example of spec 021's T012.
   this feature's.
 
 ## Runs
+
+The length fix took five real runs on 2026-12-04, each with the maintainer's consent: 9, 6, 5, 3
+and 4 model runs, 27 in all.
+
+### The fifth real run of the length fix (2026-12-04, with the maintainer's consent)
+
+All items held to 1,199 characters together, the items from Chinese sources among them to 498.
+`truth --into` a copy of `data/truth` with the same two events as the fourth run: 299 seconds,
+four runs, exit code 0. The minutes were refused once (2,441 characters of items, 304 of keyword
+names) and written at 7 items, 1,020 characters (964 from English sources, 56 from CNA; the 71's
+like file has 936). The Taiwan day was refused once at 519 Chinese characters and written at 8
+items, 443 characters. The reviewer released the fix: 7 quoted spans and 12 numbers of the
+minutes, and the Taiwan day's 20 numbers (3 of them recorded conversions), are in their stored
+pages; the minutes' words on markets are under `## 事件發生`. Noted, not held: the Taiwan day
+lists no ticker, because the CNA page names companies, not their codes.
+
+### The fourth real run of the length fix (2026-12-04, with the maintainer's consent)
+
+Each language held apart: Chinese items 498, other items 1,378. `truth --into` a copy of
+`data/truth` with the Taiwan trading day of 11-18 (three CNA pages and one Focus Taiwan page,
+stored on 2026-12-03) and the FOMC minutes: 295 seconds, three runs, exit code 0. The minutes
+were written on the first try: 9 items, 1,280 characters from English sources and 134 from a
+CNA page, 1,414 together. The Taiwan day was refused once at 526 Chinese characters and written
+at 8 items, 406 characters, citing one CNA page (the 71's Taiwan days of 11-12, 11-13, 11-16 and
+11-17 have 5 or 6 items and 207 to 274 characters). The reviewer took the Taiwan day; the
+minutes showed the sum of the two allowances, and the change after it is in decision 29.
+
+### The third real run of the length fix (2026-12-04, with the maintainer's consent)
+
+Ceilings at the 71's 90th percentile, 1,199 characters of items for any language, no ceiling on
+one item. `truth --into` a copy of `data/truth` with the three 11-18 events: 484 seconds, five
+runs, exit code 0. The minutes were written on the first try; the stock market and Waller were
+refused once (1,930 and 1,904 characters, Waller's keyword names 235) and written when asked
+again. 8, 7 and 7 items; 1,163, 1,081 and 1,082 characters (the 71's like files have 936, 1,056
+and 1,512); keyword names 178, 132 and 118. The reviewer took the three files; 29 quoted spans
+and 33 numbers are in their stored pages. Not released, because no Chinese event had run under a
+ceiling that is 2.4 times the Chinese 90th percentile; the change after it is in decision 29.
+
+### The second real run of the length fix (2026-12-04, with the maintainer's consent)
+
+Ceilings at the 71's largest values, the prompt with the medians as an aim, and `TRIM`.
+`truth --into` a copy of `data/truth`: 446 seconds, six runs, exit code 1.
+
+- The CNA baseball story of 12-02: one run, no material, named with its address.
+- The minutes: written on the first try, 10 items, 1,902 characters (the 71's like file has 936).
+  The minutes' words on markets were no longer under `## 影響股市證據`.
+- The stock market: refused once at 2,684 characters with `TRIM`, then written at 8 items, 1,182
+  characters (the 71's like file has 1,056), the reporter's reason kept, one item for the price
+  move.
+- Waller: refused twice for one item of 353 and then 275 characters, against 263; not written.
+- The changes after it are in decision 29.
+
+### The first real run of the length fix (2026-12-04, with the maintainer's consent)
+
+With `CHAT_BRIDGE_LOCAL_DATA` set to a separate folder and `--into` a copy of `data/truth`:
+
+- `collect` with the nine page addresses of the three 11-18 events: 81 seconds, one sorting
+  run, the same three events and folder names as on 2026-12-03. The pages' authors: Reuters for
+  the Star-Advertiser page, the reporters for the CNA and CNBC pages, none for the Fed's two
+  pages and the CNBC video page.
+- The USTR agricultural meeting's stored folder copied in. `truth`: 519 seconds, eight runs.
+  Each of the four events was refused once for length and written when asked again.
+- The three 11-18 files: 11, 11 and 10 items; 1,778, 1,856 and 1,852 characters of items; an
+  English item's median 193.5; titles 71, 64, 64; keyword names 319, 212, 219 characters. Every
+  value is within the ceilings, and most lie between the 71's 90th percentile and their largest.
+  The publishers carry the wire and the reporters: `Honolulu Star-Advertiser（Reuters）`,
+  `中央社（編譯徐睿承）`, `CNBC（Jeff Cox）`.
+- The reviewer's check: 49 quoted spans and 44 numbers all in their stored pages. Not released:
+  the lengths sit near the ceilings, the minutes' words again under `## 影響股市證據` while the
+  minutes' view of AI as a source of inflation was left out, two items for one price move, and
+  exposure words and keyword groups beyond what the event is about. The changes after it are in
+  decision 30.
 
 ### The smallest real run of the second version (2026-11-27, with the maintainer's consent)
 

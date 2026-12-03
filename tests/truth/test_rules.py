@@ -20,6 +20,27 @@ def test_the_docs_give_the_targets_sections_values_and_words() -> None:
     assert set(rules.markets) == {"US", "TW"}
 
 
+def test_the_format_gives_the_length_ceilings_and_the_agent_sees_them() -> None:
+    rules = read_rules()
+    limits = rules.limits
+
+    assert (limits.title_chars, limits.targets, limits.exposure, limits.tickers) == (
+        63,
+        3,
+        5,
+        8,
+    )
+    assert (limits.keyword_groups, limits.keyword_chars) == (16, 195)
+    assert (limits.items, limits.item_chars, limits.item_chars_zh) == (11, 1199, 498)
+    assert limits.per_section == {
+        "事件發生": 6,
+        "影響股市證據": 9,
+        "相關標的": 10,
+        "後續與不同說法": 6,
+    }
+    assert "### 長度上限" in rules.format_text
+
+
 def test_the_record_schema_holds_the_agent_to_the_rules() -> None:
     schema = record_schema(read_rules(), ["s1", "s2"], [])
     properties = schema["properties"]
@@ -45,8 +66,30 @@ def test_the_record_schema_holds_the_agent_to_the_rules() -> None:
             "collection targets",
         ),
         (lambda text: text.replace("`## 事件發生`", "事件發生"), "the sections"),
+        (
+            lambda text: text.replace("| `items`：", "| 每檔："),
+            "no table of length ceilings",
+        ),
+        (
+            lambda text: text.replace("| `## 相關標的` | 10 |", "| 相關標的 | 10 |"),
+            "table of length ceilings lacks: ## 相關標的",
+        ),
+        (
+            lambda text: text.replace(
+                "`item_chars`：全部條目的字數合計 | 1199",
+                "`item_chars`：x | 很多",
+            ),
+            "not a whole number",
+        ),
     ],
-    ids=["another key", "no targets", "no headings"],
+    ids=[
+        "another key",
+        "no targets",
+        "no headings",
+        "no ceilings",
+        "a section without its ceiling",
+        "a ceiling that is not a number",
+    ],
 )
 def test_a_format_the_program_cannot_follow_stops_it(
     change: object, message: str

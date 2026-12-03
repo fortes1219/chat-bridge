@@ -54,3 +54,24 @@ One fix commit each.
 - [x] T028 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
 - [x] T029 `chat_bridge/truth/record.py`: the full stop that ends an item inside its closing quotation mark is moved after the mark before the checks; a quotation in the middle and `..."` are left as written (research decision 27); tests.
 - [x] T030 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
+
+## Fixes after the reviewer's check of the 2026-12-03 run
+
+One fix commit, after the real run (SC-008).
+
+- [x] T031 `docs/truth_format.md`: the table of length ceilings, measured from the 71 files, with their medians beside them, said to be ceilings, not targets (FR-011, research decision 29).
+- [x] T032 `chat_bridge/truth/rules.py`: the ceilings read from that table; a format without it stops the command; tests.
+- [x] T033 `chat_bridge/truth/record.py`: `no_material` in the schema, refused beside items; each ceiling counted, the front matter's too, one reason per ceiling passed; tests (SC-007) (FR-012, FR-014).
+- [x] T034 `chat_bridge/truth/writing_prompt.md`, `record.py`, `truth_files.py`: what to write and each fact once (decision 30); three examples and the folder's publisher names (decision 31, FR-013); tests.
+- [x] T035 `chat_bridge/truth/maker.py`, `cli.py`: an event with no material is not written, is named with its reason and page addresses, and its stored folder is removed (decision 32, FR-014); tests.
+- [x] T036 `chat_bridge/collect/pages.py`, `store.py`, `chat_bridge/truth/record.py`: each page's author kept and shown in its source tag (FR-015, decision 33); tests.
+- [x] T037 `README.md`, `README_tzh.md`: an event whose pages hold nothing on the targets is not written.
+- [x] T038 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
+- [x] T039 Ask the maintainer for consent, then the smallest real run (SC-008); set each file beside the one written before and beside the 71; record it in research.md, Runs.
+- [x] T040 The file list and one commit message to the maintainer.
+
+## Next: the date of a live page and of a page whose markup gives another day
+
+One fix commit. Until it is in, no file of 11-18 to 12-01 is handed to the maintainer.
+
+- [ ] T041 Look up how others date a live page and read a date only a page's own field gives (research decision 32); then the fix in `chat_bridge/collect/pages.py`, its tests, and a real run counted and asked for first.

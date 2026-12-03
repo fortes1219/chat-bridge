@@ -241,8 +241,10 @@ uv run chat-bridge ingest data/truth
    blocks local and private addresses, and limits downloads to 20 MB. Download PDF files separately
    and use `ingest` on them.
 2. **Write event records.** `truth` turns collected pages into sourced Markdown records in
-   `data/truth`. It checks source excerpts, language, approved vocabulary and numeric notation.
-   It retries a rejected draft once and keeps events that still fail for a later run.
+   `data/truth`. It checks source excerpts, language, approved vocabulary, numeric notation and
+   the length ceilings in the event format. It retries a rejected draft once and keeps events that
+   still fail for a later run. An event whose pages hold nothing on the collection targets is not
+   written; the run names it with its page addresses and drops it from the queue.
    `--limit 3` processes three events, and `--workers 2` reduces the default concurrency from
    five to two. `--into` changes where records are written. Successful events are removed from
    the collection queue even when you write to a custom folder. To regenerate them in the default

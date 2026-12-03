@@ -1,6 +1,7 @@
 """The events `collect` stores for `truth`: written whole, read back, removed only when they are
 stored events of the collected folder."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -38,6 +39,25 @@ def test_an_event_is_stored_with_its_pages_text_and_read_back(tmp_path: Path) ->
     assert event.read_pages() == PAGES
     # Nothing is left beside it.
     assert [path.name for path in tmp_path.iterdir()] == [folder.name]
+
+
+def test_a_pages_author_is_stored_and_an_event_stored_before_has_none(
+    tmp_path: Path,
+) -> None:
+    pages = (replace(FED, author="Reuters"), CNA)
+    folder = store.store(tmp_path, FOUND_DATE, "The Fed holds", SINCE, None, pages)
+    assert folder is not None
+    assert store.stored_events(tmp_path)[0].read_pages() == pages
+
+    # An event.json written before pages kept their author has no such key.
+    event_json = folder / "event.json"
+    written = json.loads(event_json.read_text(encoding="utf-8"))
+    for page in written["pages"]:
+        del page["author"]
+    event_json.write_text(json.dumps(written), encoding="utf-8")
+
+    read = store.stored_events(tmp_path)[0].read_pages()
+    assert [page.author for page in read] == [None, None]
 
 
 def test_the_same_pages_are_not_stored_twice(tmp_path: Path) -> None:

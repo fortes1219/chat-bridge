@@ -12,6 +12,8 @@ import yaml
 
 from chat_bridge.chat.programs import ProgramError
 from chat_bridge.truth.maker import EventOutcome
+from chat_bridge.truth.record import TRIM
+from chat_bridge.truth.rules import read_rules
 from chat_bridge.truth.truth_files import PART_SUFFIX, folder_events
 from tests.truth.stand_ins import (
     CNA,
@@ -161,6 +163,81 @@ def _stop_moved_passage_elsewhere(made: dict[str, Any]) -> None:
     item["passage"] = "The Federal Reserve raised its benchmark rate."
 
 
+_FED_PASSAGE = (
+    "The Federal Reserve kept its benchmark rate at 3.75% to 4% on Wednesday."
+)
+_NOTE = ["本檔讀過的來源沒有這一類的事。"]
+
+
+def _fed(text: str = _FED_PASSAGE) -> dict[str, str]:
+    """An item from the Fed's page, written as `text`."""
+    return {"text": text, "source": "s1", "passage": _FED_PASSAGE}
+
+
+def _cna(text: str = "台積電上漲3%。") -> dict[str, str]:
+    """An item from CNA's page, written as `text`."""
+    return {"text": text, "source": "s2", "passage": "台積電上漲3%"}
+
+
+def _twelve_items(made: dict[str, Any]) -> None:
+    sections = made["sections"]
+    sections[0]["items"] = [_fed()] * 6
+    sections[1]["items"] = [_cna()] * 4
+
+
+def _seven_in_one_section(made: dict[str, Any]) -> None:
+    made["sections"][0]["items"] = [_fed()] * 7
+
+
+def _long_title(made: dict[str, Any]) -> None:
+    made["title"] = "A" * 64
+
+
+def _four_targets(made: dict[str, Any]) -> None:
+    made["targets"] = [1, 2, 3, 4]
+
+
+def _six_exposure_words(made: dict[str, Any]) -> None:
+    made["exposure"] = list(read_rules().exposure[:6])
+
+
+def _nine_tickers(made: dict[str, Any]) -> None:
+    made["tickers"] = [str(number) for number in range(2330, 2339)]
+
+
+def _seventeen_keyword_groups(made: dict[str, Any]) -> None:
+    made["keyword_groups"] = [[f"name {number}"] for number in range(17)]
+
+
+def _long_keyword_names(made: dict[str, Any]) -> None:
+    made["keyword_groups"] = [["A" * 150, "B" * 46]]
+
+
+def _no_material_beside_items(made: dict[str, Any]) -> None:
+    made["no_material"] = "Nothing here."
+
+
+def _items_with(made: dict[str, Any], characters: int) -> None:
+    """The record's items made 6 of 199 characters and one of the rest."""
+    sections = made["sections"]
+    sections[0]["items"] = [_fed("A" * 199)] * 6
+    sections[1]["items"], sections[1]["notes"] = [], _NOTE
+    sections[2]["items"], sections[2]["notes"] = [], _NOTE
+    sections[3]["items"] = [_fed("B" * (characters - 6 * 199))]
+    made["conversions"] = []
+
+
+def _items_too_long_together(made: dict[str, Any]) -> None:
+    _items_with(made, 1200)
+
+
+def _chinese_items_too_long_together(made: dict[str, Any]) -> None:
+    sections = made["sections"]
+    sections[1]["items"], sections[1]["notes"] = [], _NOTE
+    sections[2]["items"] = [_cna("台" * 250), _cna("灣" * 249)]
+    made["conversions"] = []
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
@@ -181,6 +258,34 @@ def _stop_moved_passage_elsewhere(made: dict[str, Any]) -> None:
         (
             _stop_moved_passage_elsewhere,
             "事件發生 item 1: its passage is not in the text of s1",
+        ),
+        # The format's length ceilings (spec SC-007).
+        (_twelve_items, "the record has 12 items; at most 11"),
+        (_seven_in_one_section, "事件發生 has 7 items; at most 6"),
+        (
+            _items_too_long_together,
+            "the items have 1200 characters together; at most 1199",
+        ),
+        (
+            _chinese_items_too_long_together,
+            "the items from Chinese sources have 499 characters together; at most 498",
+        ),
+        (_long_title, "the title has 64 characters; at most 63"),
+        (_four_targets, "the record has 4 targets; at most 3"),
+        (_six_exposure_words, "the record has 6 exposure words; at most 5"),
+        (_nine_tickers, "the record has 9 tickers; at most 8"),
+        (
+            _seventeen_keyword_groups,
+            "the record has 17 keyword groups; at most 16",
+        ),
+        (
+            _long_keyword_names,
+            "the keyword groups have 196 characters together; at most 195",
+        ),
+        # A reason there is nothing to write, beside items, says two things.
+        (
+            _no_material_beside_items,
+            "no_material gives a reason while the record has items",
         ),
     ],
 )
@@ -264,6 +369,89 @@ def test_a_full_stop_inside_the_closing_quotation_mark_is_moved_without_asking_a
 
     assert outcome.path is not None and len(program.asked) == 1
     assert in_file in outcome.path.read_text(encoding="utf-8")
+
+
+def test_a_record_over_a_ceiling_is_told_once_to_cut_to_the_usual_length(
+    tmp_path: Path,
+) -> None:
+    program = Program([record(_items_too_long_together), record()])
+
+    assert _make(tmp_path, program).kind == "written"
+
+    again = program.asked[1][1]
+    assert again.count(TRIM) == 1 and "at most 1199" in again
+
+
+def test_a_record_at_every_ceiling_is_written(tmp_path: Path) -> None:
+    def at_the_ceilings(made: dict[str, Any]) -> None:
+        # 1,199 characters of items, 498 of them from a Chinese source; 6 items in a section of
+        # at most 6; 63 characters of title; 5 exposure words; 16 keyword groups of 195
+        # characters.
+        _items_with(made, 701)
+        made["sections"][0]["items"] = [_fed("A" * 100)] * 6
+        made["sections"][3]["items"] = [_fed("B" * 101)]
+        made["sections"][2]["items"] = [_cna("台" * 249), _cna("灣" * 249)]
+        made["title"] = "A" * 63
+        made["exposure"] = list(read_rules().exposure[:5])
+        made["keyword_groups"] = [["A" * 15]] + [
+            [f"B{number:02d}"] * 4 for number in range(15)
+        ]
+
+    program = Program([record(at_the_ceilings)])
+
+    outcome = _make(tmp_path, program)
+
+    assert outcome.kind == "written" and len(program.asked) == 1
+
+
+def test_one_long_item_is_not_refused_when_the_file_is_within_its_ceilings(
+    tmp_path: Path,
+) -> None:
+    def long_quotation(made: dict[str, Any]) -> None:
+        # 353 characters, the length of the item that left the run of 2026-12-04 without a file.
+        made["sections"][0]["items"] = [_fed("A" * 353)]
+
+    program = Program([record(long_quotation)])
+
+    assert _make(tmp_path, program).kind == "written" and len(program.asked) == 1
+
+
+def test_an_event_with_nothing_on_the_targets_is_not_written(tmp_path: Path) -> None:
+    def nothing(made: dict[str, Any]) -> None:
+        made["no_material"] = "The page is about farm trade rules only."
+        for section in made["sections"]:
+            section["items"] = []
+
+    program = Program([record(nothing)])
+
+    outcome = _make(tmp_path, program)
+
+    assert outcome.kind == "no material"
+    assert outcome.detail == "The page is about farm trade rules only."
+    assert not list(tmp_path.iterdir()) and len(program.asked) == 1
+
+
+def test_the_agent_is_given_the_examples_the_publishers_and_each_pages_author(
+    tmp_path: Path,
+) -> None:
+    program = Program([record()])
+    built = replace(
+        maker(tmp_path, program),
+        examples=("one\n", "two\n"),
+        publishers=("中央社", "CNBC"),
+    )
+
+    asyncio.run(make(built, pages=(replace(FED, author="Reuters"), CNA)))
+
+    system_prompt, question, _ = program.asked[0]
+    assert (
+        "<examples>\n<example>\none\n\n</example>\n<example>\ntwo\n\n</example>\n</examples>"
+        in system_prompt
+    )
+    assert "<publishers>\n中央社\nCNBC\n</publishers>" in system_prompt
+    assert 'published="2026-11-24" author="Reuters">\n' in question
+    # CNA's page gives no author, so its tag has none.
+    assert 'site="中央社" published="unknown">\n' in question
 
 
 def test_the_agent_is_given_each_markets_close_for_event_time(tmp_path: Path) -> None:

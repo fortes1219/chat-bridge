@@ -54,6 +54,8 @@ class _Page(_Strict):
     title: str
     site: str
     published: str | None
+    # An event stored before pages kept their author has none.
+    author: str | None = None
 
 
 class _Event(_Strict):
@@ -93,6 +95,7 @@ class StoredEvent:
                     page.site,
                     (self.folder / f"{page.id}.txt").read_text(encoding="utf-8"),
                     _day(page.published),
+                    page.author,
                 )
                 for page in parsed.pages
             )
@@ -142,6 +145,7 @@ def store(
                 title=page.title,
                 site=page.site,
                 published=page.published.isoformat() if page.published else None,
+                author=page.author,
             )
             for number, page in enumerate(pages, 1)
         ],

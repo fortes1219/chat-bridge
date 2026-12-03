@@ -68,6 +68,9 @@ class Page:
     text: str
     # The date the page shows, or None when it shows none.
     published: date | None
+    # The byline as the page's metadata gives it, which names the wire of a story a site carries;
+    # None when it gives none.
+    author: str | None = None
 
 
 @dataclass(frozen=True)
@@ -182,7 +185,10 @@ def _page(asked: str, url: str, html: str, item: _FeedItem | None) -> Page | Non
     meta = found if isinstance(found, Document) else None
     title = (meta.title if meta else None) or (item.title if item else "") or url
     site = (meta.sitename if meta else None) or urlsplit(url).netloc
-    return Page(asked, url, title, site, text, _date(meta.date if meta else None))
+    author = meta.author if meta and meta.author else None
+    return Page(
+        asked, url, title, site, text, _date(meta.date if meta else None), author
+    )
 
 
 @dataclass
