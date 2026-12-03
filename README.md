@@ -242,7 +242,7 @@ uv run chat-bridge ingest data/truth
    and use `ingest` on them.
 2. **Write event records.** `truth` turns collected pages into sourced Markdown records in
    `data/truth`. It checks source excerpts, language, approved vocabulary, numeric notation and
-   the length ceilings in the event format. It retries a rejected draft once and keeps events that
+   the length ceilings in the event format. It retries a rejected draft up to twice and keeps events that
    still fail for a later run. An event whose pages hold nothing on the collection targets is not
    written; the run names it with its page addresses and drops it from the queue.
    `--limit 3` processes three events, and `--workers 2` reduces the default concurrency from

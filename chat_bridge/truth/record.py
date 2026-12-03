@@ -445,6 +445,7 @@ class _Checker:
         reply, limits = self.reply, self.rules.limits
         reasons_before = len(self.reasons)
         names = [name for group in reply.keyword_groups for name in group]
+        cited = {item.source for _, item in labelled}
         counted = (
             (
                 "the title has",
@@ -452,6 +453,7 @@ class _Checker:
                 limits.title_chars,
                 "characters",
             ),
+            ("the record cites", len(cited), limits.sources, "pages"),
             ("the record has", len(set(reply.targets)), limits.targets, "targets"),
             (
                 "the record has",

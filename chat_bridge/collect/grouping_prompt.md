@@ -10,7 +10,9 @@ Do this:
   about the same thing are one event.
 - Give each event that bears on at least one collection target and is in the given dates: its
   date (YYYY-MM-DD, the day it happened, as the pages say), one line saying what it is, and the ids
-  of its pages, official and company pages first.
+  of its pages, no more than the user's message allows: official and company pages first, then
+  the pages that add the most. A page that repeats what another of the event's pages reports is
+  left out of the event.
 - Give each page that bears on no target, or reports nothing in the given dates, in `not_events`
   with the reason in one sentence.
 - Use only what the pages say. These pages are after your training.

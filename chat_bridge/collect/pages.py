@@ -176,12 +176,20 @@ def _feed_items(data: bytes) -> list[_FeedItem] | None:
     ]
 
 
-def _page(asked: str, url: str, html: str, item: _FeedItem | None) -> Page | None:
+def _page(
+    asked: str, url: str, html: str, item: _FeedItem | None, earliest: date | None
+) -> Page | None:
     # Plain text: the passages an item rests on are looked for in this same text.
     text = trafilatura.extract(html, url=url, include_links=False)
     if not text:
         return None
-    found = trafilatura.bare_extraction(html, url=url, with_metadata=True)
+    # htmldate guesses from weak clues when a page has no dated markup (a BEA release came back
+    # dated nine months before it); a date before `earliest` is not taken, and a page with no
+    # other date has none (htmldate's `min_date`).
+    bounds = {"min_date": earliest.isoformat()} if earliest else None
+    found = trafilatura.bare_extraction(
+        html, url=url, with_metadata=True, date_extraction_params=bounds
+    )
     meta = found if isinstance(found, Document) else None
     title = (meta.title if meta else None) or (item.title if item else "") or url
     site = (meta.sitename if meta else None) or urlsplit(url).netloc
@@ -199,6 +207,9 @@ class Reader:
     fetch: Fetch = download
     pacing: Pacing = field(default_factory=Pacing)
     progress: Callable[[str], None] = lambda line: None
+    # The earliest date a page may be dated: the start of the collection window when there is
+    # one.
+    earliest: date | None = None
     config: ConfigParser = field(default_factory=download_config)
     robots: dict[str, RobotFileParser] = field(default_factory=dict)
     pages: list[Page] = field(default_factory=list)
@@ -292,7 +303,7 @@ class Reader:
                 "download a document such as a PDF and ingest the file",
             )
             return []
-        page = _page(entry.url, final, response.html, entry.item)
+        page = _page(entry.url, final, response.html, entry.item, self.earliest)
         if page is None:
             self.refuse(entry.url, "no main text was found in the page")
             return []

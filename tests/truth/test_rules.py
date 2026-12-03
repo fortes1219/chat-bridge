@@ -32,6 +32,7 @@ def test_the_format_gives_the_length_ceilings_and_the_agent_sees_them() -> None:
     )
     assert (limits.keyword_groups, limits.keyword_chars) == (16, 195)
     assert (limits.items, limits.item_chars, limits.item_chars_zh) == (11, 1199, 498)
+    assert limits.sources == 3
     assert limits.per_section == {
         "事件發生": 6,
         "影響股市證據": 9,

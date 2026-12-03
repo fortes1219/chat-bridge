@@ -53,6 +53,7 @@ _WORD_ITEM = re.compile(r"^`([^`]+)`：")
 # `items` row.
 CEILINGS = (
     "title_chars",
+    "sources",
     "targets",
     "exposure",
     "tickers",
@@ -78,13 +79,15 @@ def is_chinese(lang: str) -> bool:
 
 @dataclass(frozen=True)
 class Limits:
-    """The most a file may hold: the title's characters; targets, exposure words and tickers; the
-    keyword groups and their names' characters together; items; the characters of all items
-    together, and of the items from Chinese sources among them; and items in each section. One
-    item's length is not held: the agent counts characters badly, and an item a few characters
-    over would cost the whole event."""
+    """The most a file may hold: the title's characters; the pages it cites, which is also how
+    many pages `collect` keeps for an event; targets, exposure words and tickers; the keyword
+    groups and their names' characters together; items; the characters of all items together,
+    and of the items from Chinese sources among them; and items in each section. One item's
+    length is not held: the agent counts characters badly, and an item a few characters over
+    would cost the whole event."""
 
     title_chars: int
+    sources: int
     targets: int
     exposure: int
     tickers: int
@@ -220,6 +223,7 @@ def _limits(tables: list[list[list[str]]], headings: tuple[str, ...]) -> Limits:
             ) from error
         return Limits(
             title_chars=numbers["title_chars"],
+            sources=numbers["sources"],
             targets=numbers["targets"],
             exposure=numbers["exposure"],
             tickers=numbers["tickers"],

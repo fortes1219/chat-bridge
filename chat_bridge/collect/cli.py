@@ -60,6 +60,8 @@ class _Run:
     async def from_channels(self) -> None:
         since = latest_date(TRUTH_FOLDER)
         self.window = Window(since, self.window.until)
+        # The events are from `since` on, so a page dated before it is a guess gone wrong.
+        self.reader.earliest = since
         held = channels.held_events(
             folder_events(TRUTH_FOLDER, since), store.stored_events(self.root, since)
         )
@@ -75,17 +77,22 @@ class _Run:
         _show_refused(found.refused)
         self.left_out += len(found.refused)
         progress(f"Found {len(found.events)} events.")
+        # An event keeps at most as many pages as a truth file cites, the first the agent gave.
+        limit = self.rules.limits.sources
         for number, event in enumerate(found.events, 1):
             progress(
                 f"Event {number} of {len(found.events)}: {event.event_date}  {event.about}"
             )
-            if (self.root / store.folder_name(event.event_date, event.pages)).exists():
+            kept_pages = event.pages[:limit]
+            if (self.root / store.folder_name(event.event_date, kept_pages)).exists():
                 progress(f"  already stored  {event.about}")
                 continue
-            read = self.reader.read_addresses(event.pages)
+            read = self.reader.read_addresses(kept_pages)
             kept, moved = event.on_their_sites(read.pages)
             for url, reason in moved:
                 progress(f"    not used  {url}: {reason}")
+            for url in event.pages[limit:]:
+                progress(f"    not read  {url}: an event keeps at most {limit} pages")
             self.left_out += len(read.refused) + len(moved)
             self.keep(event.event_date, event.about, kept)
 
@@ -115,9 +122,14 @@ class _Run:
         _show_refused(groups.refused)
         self.left_out += len(groups.refused)
         progress(f"Found {len(groups.events)} events.")
+        limit = self.rules.limits.sources
         for event in groups.events:
             progress(f"  {event.event_date}  {event.about}")
-            self.keep(event.event_date, event.about, event.pages)
+            for page in event.pages[limit:]:
+                progress(
+                    f"    not kept  {page.url}: an event keeps at most {limit} pages"
+                )
+            self.keep(event.event_date, event.about, event.pages[:limit])
 
 
 async def _collect(addresses: list[str], until: date | None) -> int:

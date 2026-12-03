@@ -70,8 +70,18 @@ One fix commit, after the real run (SC-008).
 - [x] T039 Ask the maintainer for consent, then the smallest real run (SC-008); set each file beside the one written before and beside the 71; record it in research.md, Runs.
 - [x] T040 The file list and one commit message to the maintainer.
 
-## Next: the date of a live page and of a page whose markup gives another day
+## Key events only, three pages each, a page's date bounded by the window (2026-12-04)
 
-One fix commit. Until it is in, no file of 11-18 to 12-01 is handed to the maintainer.
+One fix commit. The maintainer: a page's date is the report's own date (a live page keeps its
+own); find three sources including Reuters and an authority, not every page; only the events
+that had a real effect, not one a day.
 
-- [ ] T041 Look up how others date a live page and read a date only a page's own field gives (research decision 32); then the fix in `chat_bridge/collect/pages.py`, its tests, and a real run counted and asked for first.
+- [x] T041 `chat_bridge/collect/channels_prompt.md`, `channels.py`, `grouping_prompt.md`, `grouping.py`, `cli.py`: only key events; at most `sources` pages an event (the format's table), official first, then a Reuters story, then the page that adds most; `collect` keeps no more (research decision 34).
+- [x] T042 `chat_bridge/collect/pages.py`, `cli.py`: from the channels, a page's date is not taken from before the window's start (htmldate's `min_date`) (research decision 35).
+- [x] T043 `docs/truth_format.md`, `chat_bridge/truth/rules.py`, `record.py`: the `sources` ceiling, 3, and a record citing more is refused; tests.
+- [x] T044 The run: `collect --until 2026-12-01`, then `truth` into `data/truth` (research, Runs).
+- [x] T045 The file lists and the two commit messages to the maintainer, after the reviewer's reading. (He did not commit: the 11-30 Taiwan day and the pages without `www.` were to be fixed first, and the files had no Reuters story.)
+- [x] T046 `chat_bridge/collect/channels.py`: a page without `www.` is on its channel's site (research decision 36); a test.
+- [x] T047 `chat_bridge/collect/channels_prompt.md`: a Reuters story is looked for on the channel that carries Reuters for every event and is not left out as a repeat (research decision 36).
+- [x] T048 `chat_bridge/truth/maker.py`, `cli.py`, both READMEs: a record is asked for up to three times (research decision 36); tests.
+- [x] T049 The run again from the channels, then `truth`; the two runs put together; the file lists and the two commit messages to the maintainer.

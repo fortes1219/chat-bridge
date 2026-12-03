@@ -656,6 +656,50 @@ feature gives its commit and line.
 - **Alternatives considered**: Telling the agent the wires each site carries: the channel list's
   notes say it for one site only, and a page says it for itself.
 
+## Decisions of 2026-12-04, before the run to 12-01
+
+### 34. Key events only, at most three pages each
+
+- **Decision**: The search asks only for the key events: those that moved the stock markets or
+  changed what they expect (a central bank decision or its minutes, a sharp market move, a
+  company's results or action that moved its shares, a tariff or export rule). An ordinary
+  market day, a preview or a comment is not one; most days have none. Each event gets at most
+  `sources` pages from the format's table (3): the official or company page, a Reuters story on
+  a channel that carries Reuters, then the page that adds most. `collect` keeps no more than
+  that, and a record citing more is refused.
+- **Rationale**: The maintainer: find three sources including Reuters and an authority, do not
+  stuff every page in, and collect only what had a real effect, not an event a day. The 71
+  files cite 1 page in 43 of them, 3 or fewer in 9 of 10, 5 at most; the 33 events stored on
+  2026-12-03 had a median of 3 pages and up to 11, most of them daily market wraps.
+
+### 35. A page's date is not taken from before the collection window
+
+- **Decision**: From the channels, `collect` passes htmldate's `min_date`, the window's start,
+  through trafilatura's `date_extraction_params`. A page dated before it gets another date the
+  page gives, or none. From addresses there is no window, so there is no bound.
+- **Rationale**: The maintainer: a page's date is the report's own date, so a live page keeps
+  the date it was first published. The BEA release page has no dated markup; htmldate guessed
+  2026-02-12, and with `min_date` 2026-11-17 it gives 2026-11-25, the date the page shows
+  (measured on the saved page, 2026-12-04). Bounding by a window has precedents: Media Cloud
+  passes `max_date` and a caller's default date to `find_date`, and the news-please Common
+  Crawl example filters by a start and end date (a lookup read them; not reopened). No project
+  was found passing `min_date` itself.
+
+### 36. After the run to 12-01: `www.`, Reuters kept, three asks
+
+- **Decision**: A page whose host is its channel's site without `www.` (aljazeera.com for
+  www.aljazeera.com) is on that site. The search looks for a Reuters story on the channel that
+  carries Reuters for every event, and keeps it even when another page reports the same thing;
+  other repeats are still left out. A record that fails the checks is asked for up to three times.
+- **Rationale**: In the run to 12-01 three pages written without `www.` were dropped, and with
+  them the GDP revision of 11-25. No page was a Reuters story, though the channel that carries
+  Reuters had four on these days in the run of 12-03 (11-18, 11-23, 11-25 and 11-27); the
+  search was told to leave out pages that repeat another, and a Reuters market wrap repeats the
+  day's other reports. The maintainer asked for three sources including Reuters. The Taiwan
+  day of 11-30 came back at 604 and then 514 Chinese characters against 498 and was not
+  written; tech-news-digest has its agent "Fix every error and rerun until passing"
+  (`digest-prompt.md:144`), here bounded at three asks.
+
 ## Not verified
 
 - langextract issue 289 and the AWS post were reported by lookups and not reopened here.
@@ -665,6 +709,37 @@ feature gives its commit and line.
   this feature's.
 
 ## Runs
+
+### The run again, after decision 36 (2026-12-04, with the maintainer's consent)
+
+- `collect --until 2026-12-01`: 415 seconds, one search run, 19 key events; no page was left
+  out for `www.`; the BEA release was stored, dated 2026-11-25. One page was a Reuters story
+  (11-23), though the search was told to look for one for every event.
+- `truth`: 627 seconds, 33 runs; 18 files written. USTR's tariffs of 11-25 were refused three
+  times (2,265, 1,513 and 1,237 characters against 1,199) and not written.
+- The reviewer took 16 of the 18. Two Taiwan days were thin: 11-25 had one item from a Focus
+  Taiwan brief, and 11-30 two items with no reason given. The command adds to what the folder
+  has and does not write an event again, so the two runs were put together as two runs would
+  leave them: the 16, the 11-30 Taiwan day as it is, and six files of the first run that the
+  reviewer had read (Waller and Williams, USTR's tariffs, NVIDIA's export controls and the US
+  close of 11-30, and the fuller Taiwan day of 11-25), with that day's three recorded
+  conversions; 23 files. One publisher written `Focus Taiwan - CNA English News` was made
+  `Focus Taiwan（CNA）`.
+- 34 model runs; with the run to 12-01, 59.
+
+### The run to 12-01 (2026-12-04, with the maintainer's consent)
+
+- `collect --until 2026-12-01`: 291 seconds, one search run, 13 key events stored with 1 to 3
+  pages each. Four pages were left out because the agent wrote them without `www.`
+  (aljazeera.com twice, bea.gov), so the GDP revision of 11-25 was not stored; no page was a
+  Reuters story.
+- `collect` with the BEA page's address: 28 seconds, one sorting run; the agent took the release
+  to bear on no target and noted its date, 2026-02-12, did not fit the page (no bound from
+  addresses).
+- `truth` into `data/truth`: 427 seconds, 23 runs. Ten events were refused once for a ceiling,
+  three written on the first try; 12 files written. The Taiwan day of 11-30 was refused twice
+  (604 and then 514 Chinese characters, against 498) and stays stored.
+- 25 model runs in all.
 
 The length fix took five real runs on 2026-12-04, each with the maintainer's consent: 9, 6, 5, 3
 and 4 model runs, 27 in all.

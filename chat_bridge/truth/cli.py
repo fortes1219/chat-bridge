@@ -12,7 +12,7 @@ from chat_bridge.collect import store
 from chat_bridge.collect.channels import PROGRAM_NAMES
 from chat_bridge.collect.store import StoredEvent, StoreError
 from chat_bridge.errors import LocalSetupError
-from chat_bridge.truth.maker import EventOutcome, Maker
+from chat_bridge.truth.maker import ATTEMPTS, EventOutcome, Maker
 from chat_bridge.truth.record import Window
 from chat_bridge.truth.rules import read_rules
 from chat_bridge.truth.truth_files import (
@@ -62,8 +62,8 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
     name = PROGRAM_NAMES[chosen]
     progress(
         f"Making {len(events)} stored events into files in {folder} with {name}, at most "
-        f"{workers} runs at once. Each event is one run, two when its first record fails "
-        "the checks."
+        f"{workers} runs at once. Each event is one run, and up to {ATTEMPTS} when its "
+        "records fail the checks."
     )
     in_sample = folder.resolve() == TRUTH_FOLDER.resolve()
     maker = Maker(

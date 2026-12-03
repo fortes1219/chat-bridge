@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from chat_bridge.chat.programs import ProgramError
-from chat_bridge.truth.maker import EventOutcome
+from chat_bridge.truth.maker import ATTEMPTS, EventOutcome
 from chat_bridge.truth.record import TRIM
 from chat_bridge.truth.rules import read_rules
 from chat_bridge.truth.truth_files import PART_SUFFIX, folder_events
@@ -289,20 +289,28 @@ def _chinese_items_too_long_together(made: dict[str, Any]) -> None:
         ),
     ],
 )
-def test_a_record_that_breaks_a_rule_twice_is_not_written(
+def test_a_record_that_breaks_a_rule_every_time_is_not_written(
     tmp_path: Path, change: Any, reason: str
 ) -> None:
     told: list[str] = []
-    program = Program([record(change), record(change)])
+    program = Program([record(change)] * ATTEMPTS)
 
     outcome = _make(tmp_path, program, told=told)
 
     assert outcome.kind == "refused"
     assert not list(tmp_path.iterdir())
-    assert sum(reason in line for line in told) == 2
-    # Asked once more with the reasons.
-    assert len(program.asked) == 2
+    assert sum(reason in line for line in told) == ATTEMPTS
+    # Asked again with the reasons, as many times as it may be.
+    assert len(program.asked) == ATTEMPTS == 3
     assert reason in program.asked[1][1] and "<earlier_record>" in program.asked[1][1]
+    assert reason in program.asked[2][1]
+
+
+def test_a_record_refused_twice_is_written_on_the_third_ask(tmp_path: Path) -> None:
+    program = Program([record(_unknown_word), record(_unknown_word), record()])
+
+    assert _make(tmp_path, program).kind == "written"
+    assert len(program.asked) == 3
 
 
 def test_a_name_such_as_兆豐金_is_not_a_quantity(tmp_path: Path) -> None:
@@ -573,7 +581,7 @@ def test_an_event_outside_the_asked_dates_is_not_written(tmp_path: Path) -> None
     def later(made: dict[str, Any]) -> None:
         made["event_date"] = "2026-11-27"
 
-    outcome = _make(tmp_path, Program([record(later), record(later)]))
+    outcome = _make(tmp_path, Program([record(later)] * ATTEMPTS))
 
     assert outcome.kind == "refused"
     assert not list(tmp_path.iterdir())

@@ -36,7 +36,7 @@ def _file(front: dict[str, object], sections: tuple[Section, ...] = ()) -> Truth
     return TruthFile(
         title=str(front["title"]),
         event_date=front["event_date"],  # type: ignore[arg-type]
-        event_time=None,
+        event_time=front.get("event_time"),  # type: ignore[arg-type]
         targets=tuple(front["targets"]),  # type: ignore[call-overload]
         markets=tuple(front["markets"]),  # type: ignore[call-overload]
         tickers=tuple(str(one) for one in front["tickers"]),  # type: ignore[attr-defined]
@@ -90,7 +90,8 @@ def test_every_sample_item_line_is_written_back() -> None:
 
     text = render(_file(front, (Section("事件發生", tuple(items), ()),)))
 
-    assert len(lines) == 510
+    # The 71 sample files of 2026-11-18 have 510 items; files `truth` writes add to them.
+    assert len(lines) >= 510
     assert [line for line in text.split("\n") if _ITEM.match(line)] == lines
 
 

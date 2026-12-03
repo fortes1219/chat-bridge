@@ -36,8 +36,10 @@ logger = logging.getLogger(__name__)
 Kind = Literal["written", "unchanged", "no material", "refused"]
 # The limit the chat gives one run of a program.
 TIME_LIMIT_SECONDS = claude_code.ANSWER_TIMEOUT_SECONDS
-# The record is asked for once more with the reasons, as instructor re-asks once by default.
-ATTEMPTS = 2
+# A record that fails is asked for again with the reasons, as instructor re-asks and as
+# tech-news-digest has its agent "Fix every error and rerun until passing". Twice was not enough
+# on 2026-12-04: a Taiwan day came back 604 and then 514 Chinese characters against 498.
+ATTEMPTS = 3
 
 
 @dataclass(frozen=True)

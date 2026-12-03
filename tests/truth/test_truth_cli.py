@@ -14,6 +14,7 @@ from chat_bridge import cli
 from chat_bridge.chat.programs import Program as ProgramId
 from chat_bridge.collect import store
 from chat_bridge.truth import cli as truth_cli
+from chat_bridge.truth.maker import ATTEMPTS
 from tests.truth import stand_ins
 from tests.truth.stand_ins import CNA, FED, FOUND_DATE, PAGES, Program, record
 
@@ -160,13 +161,13 @@ def test_the_agent_is_shown_the_folders_latest_files_and_its_publishers(
     assert "<publishers>\n中央社\n</publishers>" in system_prompt
 
 
-def test_an_event_not_written_twice_is_kept_listed_and_tried_next_time(
+def test_an_event_not_written_is_kept_listed_and_tried_next_time(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def bad(made: dict[str, Any]) -> None:
         made["exposure"] = ["crypto"]
 
-    places = _stand_ins(monkeypatch, tmp_path, Program([record(bad), record(bad)]))
+    places = _stand_ins(monkeypatch, tmp_path, Program([record(bad)] * ATTEMPTS))
     _store(places)
 
     code = _truth(places)
