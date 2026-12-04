@@ -90,7 +90,7 @@ ANSWERS: Answers = {
     ],
     "allow": [
         ("Edit", "<project>/.claude/docs/extra/handoff.md"),
-        ("SendMessage", "hi"),
+        ("SendMessage", "[item: 1] hi"),
     ],
     "deny": [
         ("Edit", "<project>/chat_bridge/x.py"),

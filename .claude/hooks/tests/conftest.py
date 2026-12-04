@@ -9,6 +9,7 @@ roles, so they hold no machine's paths and no real session ids.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -39,6 +40,27 @@ PACKAGE_ROW = (
     "| `zylon-ai/private-gpt@2373cc7b9:private_gpt/components/readers/pdf_inspector/pdf_inspector_reader.py:42` |\n"
 )
 RESEARCH = f"# Research\n\nIntro.\n\n## Packages\n\n{PACKAGES_HEADER}{PACKAGE_ROW}\n## Decisions\n\nText.\n"
+CHECK = {"run": "uv run --no-sync pytest", "expect": {"exit": 0}}
+OPEN_ITEM: dict[str, object] = {
+    "id": "1",
+    "title": "everything the older cases name",
+    "files": [
+        "chat_bridge/",
+        "scripts/",
+        "tests/",
+        "other/",
+        ".claude/",
+        "data/",
+        "notes.txt",
+        "o.txt",
+        "out.txt",
+        "x",
+        "x.md",
+        "x.py",
+        "README.md",
+    ],
+    "checks": [CHECK],
+}
 
 # Where each tool carries what it names.
 INPUT_KEYS = {
@@ -131,6 +153,44 @@ class Project:
         assert isinstance(decision, str)
         return decision
 
+    def event(self, session: str, event: str, **fields: object) -> str:
+        """What the guard prints for a hook event other than a tool call."""
+        session_id = SESSIONS.get(session, session)
+        call = {
+            "session_id": session_id,
+            "transcript_path": f"C:/x/{session_id}.jsonl",
+            "cwd": str(self.root),
+            "hook_event_name": event,
+            **fields,
+        }
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                str(self.root / ".claude" / "hooks" / "guard.py"),
+            ],
+            input=json.dumps(call).encode("utf-8"),
+            capture_output=True,
+            env=dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root)),
+            timeout=60,
+            check=True,
+        )
+        return done.stdout.decode("utf-8").strip()
+
+    def open_contract(self, items: list[dict[str, object]], item: str) -> None:
+        """Writes FEATURE/contract.json and the state the reviewer would write for it."""
+        path = self.root / FEATURE / "contract.json"
+        path.write_text(json.dumps({"items": items}), encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        state = {"contract": f"{FEATURE}/contract.json", "item": item, "sha256": digest}
+        (self.root / ".claude" / "docs" / "contract_state.json").write_text(
+            json.dumps(state), encoding="utf-8"
+        )
+
+    def close_contract(self) -> None:
+        (self.root / ".claude" / "docs" / "contract_state.json").unlink(missing_ok=True)
+
     def write_research(self, text: str | None) -> None:
         path = self.root / FEATURE / "research.md"
         if text is None:
@@ -164,6 +224,9 @@ def build(root: Path, scratch: Path, *, roles: bool) -> Project:
         (root / FEATURE / name).write_text("# done\n", encoding="utf-8")
     project = Project(root.resolve(), scratch.resolve())
     project.write_research(RESEARCH)
+    if roles:
+        # A piece of work in progress, whose item covers every file the cases name.
+        project.open_contract([OPEN_ITEM], "1")
     return project
 
 
