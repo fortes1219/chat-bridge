@@ -204,6 +204,22 @@ none either. The page's lock is not touched by this feature.
   kill that one: killing the launcher ended the real Python too, but its pid was not the one
   recorded (Runs, T001).
 
+### 8. The service prints where the database is (T012)
+
+- **Fact**: On Windows the package takes a free port from the operating system each time it
+  starts the database (pixeltable-pgserver 0.7.2 as installed, `postgres_server.py:259-262`;
+  `find_suitable_port`, `utils.py:349-357`). `get_server` has no port option
+  (`postgres_server.py:371-377`), so the port cannot be fixed without patching the package.
+- **Decision**: Print the address the database is at, when the service is ready and when a
+  second start finds it already running. The address is read with the package's own reader of
+  `postmaster.pid` (`PostmasterInfo.read_from_pgdata`, `utils.py:144-150`) and written as a
+  connection string without a driver, with the port, the user and "no password" spelled out.
+- **Precedent**: A server prints the address it listens on when it starts: uvicorn 0.54.0 as
+  installed, `uvicorn/server.py:232` ("Uvicorn running on ..."); PostgreSQL itself logs
+  "listening on IPv4 address ..., port N" in the database's log.
+- **Rejected**: fixing the port. The package has no option for it; patching or copying the
+  package is what FR-005 and "Not done" rule out.
+
 ## Runs
 
 All runs were made on Windows 11 with Python 3.13.18. Each says below what it ran: processes

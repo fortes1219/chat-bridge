@@ -4,12 +4,13 @@ import functools
 import platform
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from pgvector.asyncpg import register_vector
 from pixeltable_pgserver.postgres_server import PostgresServer, get_server
-from pixeltable_pgserver.utils import process_is_running
+from pixeltable_pgserver.utils import PostmasterInfo, process_is_running
 from sqlalchemy import Column, Connection, Table, event, inspect, text
 from sqlalchemy.engine.interfaces import ReflectedColumn
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -21,6 +22,8 @@ from chat_bridge.errors import LocalSetupError
 
 DATABASE_NAME = "chat_bridge"
 DRIVER = "asyncpg"
+# The package's superuser, which has no password: the server trusts local connections.
+DATABASE_USER = "postgres"
 
 # Collation C gives the same sort order on every machine. The character type follows
 # pixeltable, the main user of the embedded server package, per platform.
@@ -140,6 +143,25 @@ async def open_engine() -> AsyncIterator[AsyncEngine]:
         yield engine
     finally:
         await engine.dispose()
+
+
+@dataclass(frozen=True)
+class Address:
+    """Where a database client connects to the running database."""
+
+    uri: str
+    port: int | None  # None when the database takes no TCP connections, only a socket
+
+
+def address() -> Address | None:
+    """The running database's address, read from its postmaster.pid without opening it; None when
+    it does not run. On Windows the package takes a new free port each time it starts the
+    database, so a client needs this to connect."""
+    info = PostmasterInfo.read_from_pgdata(pgdata_dir())
+    if info is None or info.process is None:
+        return None
+    uri = info.get_uri(user=DATABASE_USER, database=DATABASE_NAME)
+    return Address(uri, info.port if info.socket_dir is None else None)
 
 
 def stop_server() -> None:

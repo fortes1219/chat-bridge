@@ -34,7 +34,7 @@ from chat_bridge.chat.router import router
 from chat_bridge.chat.samples import SAMPLE_NEWS
 from chat_bridge.cli import EXIT_OK, print_error
 from chat_bridge.config import PROJECT_ROOT
-from chat_bridge.database import stop_server
+from chat_bridge.database import DATABASE_USER, address, stop_server
 from chat_bridge.embedding import load_model
 from chat_bridge.errors import LocalSetupError
 from chat_bridge.ingest import service as ingest_service
@@ -162,6 +162,22 @@ def prepare_knowledge_base() -> None:
     )
 
 
+def log_database_address() -> None:
+    """Say where a database client connects, as a server says the address it listens on: the
+    port is new each time the database starts, so no client setting can keep it."""
+    found = address()
+    if found is None:
+        return
+    port = "" if found.port is None else f", port {found.port}"
+    logger.info(
+        "Database clients connect to %s (user %s, no password%s). The address changes each "
+        "time the database starts.",
+        found.uri,
+        DATABASE_USER,
+        port,
+    )
+
+
 def prepare_profile() -> None:
     """Load the simulated sample profile when there is none, so the strategy screen has one."""
     if asyncio.run(load_sample_if_empty()):
@@ -185,6 +201,7 @@ def serve(open_browser: bool = True) -> int:
                 "run the command again."
             )
         logger.info("Already running. The chat page is at %s", ADDRESS)
+        log_database_address()
         if open_browser:
             webbrowser.open(ADDRESS)
         return EXIT_OK
@@ -198,6 +215,7 @@ def serve(open_browser: bool = True) -> int:
     except LocalSetupError as error:
         return print_error(str(error))
     logger.info("The chat page is at %s. Stop the service with Ctrl+C.", ADDRESS)
+    log_database_address()
     if open_browser:
         threading.Thread(
             target=open_when_ready, args=(HOST, PORT, ADDRESS), daemon=True
