@@ -15,6 +15,8 @@ from chat_bridge.strategy.schemas import ProposalEvent
 # Far longer than any question; the limit keeps one request from filling the model's input or
 # the record table.
 MAX_QUESTION_LENGTH = 10_240
+# A model id as the programs name theirs; the program's own list is checked once it is chosen.
+MODEL_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 
 DeltaType = Literal[
     "response.context",
@@ -49,6 +51,16 @@ class ChatRequest(BaseModel):
     # How hard the program thinks, for every run of the question; only the three levels the page
     # offers are taken.
     effort: Effort = DEFAULT_EFFORT
+    # The model every run of the question uses, one the program offers; without it, the program's
+    # default.
+    model: str | None = Field(default=None, pattern=MODEL_ID_PATTERN)
+
+
+class ModelOption(BaseModel):
+    """A model a program offers: the id a question names it by and the program's name for it."""
+
+    id: str
+    name: str
 
 
 class ProgramState(BaseModel):
@@ -57,6 +69,16 @@ class ProgramState(BaseModel):
 
     program: Program
     state: Login
+
+
+class ProgramModels(BaseModel):
+    """The models one program offers, its default first.
+
+    Sent apart from the login states: a page opened before the models existed checks the login
+    states strictly, and would refuse them with a field it does not know."""
+
+    program: Program
+    models: list[ModelOption]
 
 
 class SampleQuestions(BaseModel):

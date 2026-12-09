@@ -70,7 +70,8 @@ def question(pages: dict[str, Page], rules: Rules, window: Window) -> str:
     since = window.since.isoformat() if window.since else "any date"
     until = window.until.isoformat() if window.until else "today"
     parts = [
-        f"Sort these pages into events from {since} to {until}.",
+        f"Sort these pages into events from {since} to {until}. Give each event at most "
+        f"{rules.limits.sources} pages.",
         f"<targets>\n{targets}\n</targets>",
     ]
     for page_id, page in pages.items():

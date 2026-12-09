@@ -89,6 +89,24 @@ def test_a_page_is_read_as_its_main_text_with_title_site_and_date() -> None:
     )
 
 
+def test_a_pages_author_is_its_metadatas_and_none_when_it_gives_none() -> None:
+    wire = (
+        '<script type="application/ld+json">{"@context": "https://schema.org", '
+        '"@type": "NewsArticle", "headline": "Fed holds rates steady", '
+        '"author": [{"@type": "Person", "name": "Reuters"}]}</script>\n'
+    )
+    answers: Answers = {
+        ARTICLE: _answer(HTML.format(date=DATED + wire), "text/html", url=ARTICLE),
+        f"{SITE}/plain": _answer(
+            HTML.format(date=""), "text/html", url=f"{SITE}/plain"
+        ),
+    }
+
+    read = _reader(answers).read_addresses([ARTICLE, f"{SITE}/plain"])
+
+    assert [page.author for page in read.pages] == ["Reuters", None]
+
+
 def test_a_page_without_its_own_date_has_none() -> None:
     answers: Answers = {
         ARTICLE: _answer(HTML.format(date=""), "text/html", url=ARTICLE)

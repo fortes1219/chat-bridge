@@ -8,7 +8,12 @@ from typing import Any
 import pytest
 
 from chat_bridge.chat import claude_code, codex, service
-from chat_bridge.chat.programs import Login, LoginStatus, Program
+from chat_bridge.chat.programs import (
+    Login,
+    LoginStatus,
+    ModelChoice,
+    Program,
+)
 from chat_bridge.chat.schemas import ChatDelta, Source
 
 SECTION = service.FoundSection(
@@ -50,6 +55,7 @@ def _logins(
             *,
             on_start: Callable[[list[str]], None],
             effort: object = None,
+            model: object = None,
             on_usage: object = None,
         ) -> AsyncIterator[str]:
             on_start([name])
@@ -57,9 +63,14 @@ def _logins(
 
         return pieces
 
+    async def codex_default_only() -> list[ModelChoice]:
+        return [codex.DEFAULT_CHOICE]
+
     monkeypatch.setattr(service, "_record", record)
     monkeypatch.setattr(claude_code, "login_status", login(claude))
     monkeypatch.setattr(codex, "login_status", login(codex_state))
+    # Reading the real catalog would start the user's Codex.
+    monkeypatch.setattr(codex, "models", codex_default_only)
     monkeypatch.setattr(claude_code, "stream_answer", answer("claude"))
     monkeypatch.setattr(codex, "stream_answer", answer("codex"))
     return written
@@ -210,6 +221,7 @@ def test_an_unexpected_error_still_leaves_the_question_on_record(
         *,
         on_start: Callable[[list[str]], None],
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> AsyncIterator[str]:
         raise OSError("the program was moved")

@@ -67,4 +67,5 @@ At most `--workers` events (5 by default) are under way at once; `--limit N` mak
 - Removed: `chat_bridge/collect/checking.py` and `checking_prompt.md` (the second reader).
 - `tests/collect/` (the store, `collect` with stand-ins) and `tests/truth/` (the rules, the checks,
   the layout, `truth` with stand-ins: the runs at once, a stop, the cleanup).
-- `README.md`, `README_tzh.md`, `docs/truth_format.md` (its header and section 7's command line).
+- `README.md`, `README_tzh.md`, `docs/truth_format.md` (its header and section 7's command line;
+  from 2026-12-03, its table of length ceilings).

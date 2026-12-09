@@ -103,6 +103,7 @@ def run(monkeypatch: pytest.MonkeyPatch) -> Run:
         *,
         series: object = None,
         effort: object = None,
+        model: object = None,
     ) -> SplitOutcome:
         seen.split_holdings = holdings
         seen.split_effort = effort
@@ -140,6 +141,7 @@ def run(monkeypatch: pytest.MonkeyPatch) -> Run:
         *,
         on_start: Callable[[list[str]], None],
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> AsyncIterator[str]:
         seen.streamed = True
@@ -163,6 +165,7 @@ def _reply_with(seen: Run, monkeypatch: pytest.MonkeyPatch, reply: Any) -> None:
         *,
         on_start: Callable[[list[str]], None],
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> dict[str, Any]:
         on_start(COMMAND)
@@ -438,6 +441,7 @@ def test_a_question_that_asks_for_no_revision_streams_with_the_holdings_and_no_p
         *,
         series: object = None,
         effort: object = None,
+        model: object = None,
     ) -> SplitOutcome:
         return SplitOutcome()
 

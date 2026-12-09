@@ -181,7 +181,8 @@ def question(
     targets = "\n".join(f"{number}. {text}" for number, text in rules.targets.items())
     have = "\n".join(f"{day.isoformat()}  {title}" for day, title in held) or "(none)"
     return (
-        f"{_dates(window)}\n\n<targets>\n{targets}\n</targets>\n\n"
+        f"{_dates(window)} Give each event at most {rules.limits.sources} pages.\n\n"
+        f"<targets>\n{targets}\n</targets>\n\n"
         f"<events_already_collected>\n{have}\n</events_already_collected>\n\n"
         f"<channels>\n{json.dumps(listed, ensure_ascii=False, indent=2)}\n</channels>\n"
     )
@@ -239,7 +240,14 @@ class Found:
     refused: tuple[tuple[str, str], ...]
 
 
+def _bare(host: str) -> str:
+    """The host without a leading "www.": the agent writes aljazeera.com for a channel on
+    www.aljazeera.com, and both are the one site."""
+    return host.removeprefix("www.")
+
+
 def _on_site(host: str, site: str) -> bool:
+    host, site = _bare(host), _bare(site)
     return host == site or host.endswith(f".{site}")
 
 

@@ -17,6 +17,7 @@ from chat_bridge.chat.server import create_app
 from chat_bridge.errors import LocalSetupError
 
 PAGE = "<!doctype html><title>chat</title>"
+BUILT_FROM = "a" * 64
 
 
 INSTALL = ["npm", *web.NPM_INSTALL]
@@ -271,6 +272,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
     (dist / "favicon.ico").write_bytes(b"\0icon")
     (tmp_path / "secret.txt").write_text("outside the build", encoding="utf-8")
+    (dist / web.STAMP_FILE).write_text(BUILT_FROM + "\n", encoding="utf-8")
 
     async def states() -> list[ProgramState]:
         return [ProgramState(program=Program.CODEX, state=Login.LOGGED_IN)]
@@ -280,14 +282,30 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
         yield test_client
 
 
-@pytest.mark.parametrize("address", ["/", "/?lang=en&program=codex", "/a/later/page"])
-def test_the_page_and_any_address_it_owns_return_index_html(
+@pytest.mark.parametrize(
+    "address", ["/", "/?lang=en&program=codex", "/a/later/page", "/index.html"]
+)
+def test_the_page_and_any_address_it_owns_return_index_html_checked_on_every_load(
     client: TestClient, address: str
 ) -> None:
     response = client.get(address)
 
     assert response.status_code == 200
     assert response.text == PAGE
+    # A reload after an update gets the new page, not the one the browser kept.
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_the_service_says_which_build_it_serves(client: TestClient) -> None:
+    response = client.get("/page/build")
+
+    assert response.status_code == 200
+    assert response.json() == {"build": BUILT_FROM}
+    assert client.get("/page/nothing-here").status_code == 404
+
+
+def test_a_build_without_its_stamp_names_none(tmp_path: Path) -> None:
+    assert web.built_from(tmp_path) is None
 
 
 def test_files_of_the_build_are_sent_as_they_are(client: TestClient) -> None:

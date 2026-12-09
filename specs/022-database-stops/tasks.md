@@ -13,3 +13,7 @@ The feature is one commit, made by the maintainer.
 - [x] T009 Run SC-003 and SC-004 with this feature, on the final code; the outputs go to the reviewer.
 - [x] T010 The slow suite, once, in the test container; the maintainer is told in one line before it starts.
 - [x] T011 OSV for `uv.lock`; the file list and one commit message.
+
+A fix after the feature, one commit (`contract.json`):
+
+- [x] T012 `chat-bridge` prints the database's address when the service is ready and when it is already running (FR-008, decision 8), with fast tests. The README line waits for the search work's commit, which changes the same README files.

@@ -20,6 +20,11 @@ from validators.reviewer.refusal import refuse
 from validators.reviewer.targets import check_runs, check_targets, looks_like_path
 from validators.self_protection import mentions_protected
 
+# The guard's own tests, the one command that may name the guard's folder: the reviewer runs them to
+# accept a work contract item. Only this exact command, with plain flags.
+GUARD_TESTS = re.compile(
+    r"^uv run --no-sync pytest \.claude[\\/]hooks[\\/]tests( -[\w=-]+)*$"
+)
 # Python code that imports the project or runs its tests, inline or in a heredoc. Matched on the
 # whole command text, because heredoc bodies are left out of the words.
 PROJECT_IMPORT = re.compile(
@@ -29,6 +34,8 @@ PROJECT_IMPORT = re.compile(
 
 
 def check_shell(caller: Caller, tool_name: str, command: str) -> None:
+    if GUARD_TESTS.match(command.strip()):
+        return  # the guard's own tests, which the reviewer runs to accept a work contract item
     if mentions_protected(command):
         refuse(
             caller,

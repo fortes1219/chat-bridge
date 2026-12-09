@@ -12,14 +12,15 @@ from chat_bridge.collect import store
 from chat_bridge.collect.channels import PROGRAM_NAMES
 from chat_bridge.collect.store import StoredEvent, StoreError
 from chat_bridge.errors import LocalSetupError
-from chat_bridge.truth.maker import EventOutcome, Maker
+from chat_bridge.truth.maker import ATTEMPTS, EventOutcome, Maker
 from chat_bridge.truth.record import Window
 from chat_bridge.truth.rules import read_rules
 from chat_bridge.truth.truth_files import (
     CONVERSIONS_FILE,
     TRUTH_FOLDER,
-    example,
+    examples,
     folder_events,
+    publishers,
 )
 
 # Runs of the person's program at once: the default of news-briefing-generator, NeMo Curator's
@@ -33,11 +34,17 @@ def _count(outcomes: Sequence[EventOutcome], kind: str) -> int:
     return sum(1 for outcome in outcomes if outcome.kind == kind)
 
 
+_LABELS = {
+    "refused": "not written",
+    "unchanged": "already there",
+    "no material": "no material",
+}
+
+
 def _ending(outcome: EventOutcome) -> str:
     if outcome.kind == "written":
         return f"written        {outcome.path}"
-    label = "not written" if outcome.kind == "refused" else "already there"
-    return f"{label:<13}  {outcome.detail}"
+    return f"{_LABELS[outcome.kind]:<13}  {outcome.detail}"
 
 
 async def _make(folder: Path, limit: int | None, workers: int) -> int:
@@ -55,8 +62,8 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
     name = PROGRAM_NAMES[chosen]
     progress(
         f"Making {len(events)} stored events into files in {folder} with {name}, at most "
-        f"{workers} runs at once. Each event is one run, two when its first record fails "
-        "the checks."
+        f"{workers} runs at once. Each event is one run, and up to {ATTEMPTS} when its "
+        "records fail the checks."
     )
     in_sample = folder.resolve() == TRUTH_FOLDER.resolve()
     maker = Maker(
@@ -64,7 +71,8 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
         folder=folder,
         program=PROGRAMS[chosen],
         name=name,
-        example=example(folder),
+        examples=examples(folder),
+        publishers=publishers(folder),
         conversions_file=CONVERSIONS_FILE if in_sample else None,
         existing=folder_events(folder, min(event.event_date for event in events)),
     )
@@ -75,6 +83,9 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
         day: asyncio.Lock() for day in {event.event_date for event in events}
     }
     ended: list[tuple[int, StoredEvent, EventOutcome]] = []
+    # Each event's page addresses, named when the event is dropped with nothing on the targets,
+    # so that `collect <address>` can bring it back.
+    addresses: dict[int, tuple[str, ...]] = {}
 
     async def make_one(number: int, event: StoredEvent) -> None:
         tag = f"[{number}/{len(events)}]"
@@ -89,6 +100,7 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
             except StoreError as error:
                 outcome = EventOutcome(event.about, "refused", str(error))
             else:
+                addresses[number] = tuple(page.url for page in pages)
                 window = Window(event.since, event.until)
                 outcome = await maker.make(
                     event.about,
@@ -99,7 +111,8 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
                     tell,
                 )
             if outcome.kind != "refused":
-                # Made, or the folder has it: what was collected for it is not kept.
+                # Made, the folder has it, or nothing on the targets: what was collected for it
+                # is not kept.
                 store.remove(root, event)
             ended.append((number, event, outcome))
             progress(f"Event {number} of {len(events)}: {_ending(outcome)}")
@@ -111,8 +124,23 @@ async def _make(folder: Path, limit: int | None, workers: int) -> int:
     written = _count(outcomes, "written")
     progress(
         f"Files: {written} written, {_count(outcomes, 'unchanged')} already there, "
+        f"{_count(outcomes, 'no material')} with nothing on the targets, "
         f"{_count(outcomes, 'refused')} not written."
     )
+    empty = sorted(
+        (number, event, outcome.detail)
+        for number, event, outcome in ended
+        if outcome.kind == "no material"
+    )
+    if empty:
+        progress(
+            "Nothing on the collection targets, not written and not kept; "
+            "`uv run chat-bridge collect <address> …` collects one again:"
+        )
+        for number, event, reason in empty:
+            progress(f"  [{number}] {event.event_date}  {event.about}  ({reason})")
+            for address in addresses.get(number, ()):
+                progress(f"      {address}")
     refused = sorted(
         (number, event) for number, event, outcome in ended if outcome.kind == "refused"
     )

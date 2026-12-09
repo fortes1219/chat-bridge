@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "id": "1",
+      "title": "the database's address is printed when chat-bridge starts",
+      "files": [
+        "chat_bridge/database.py",
+        "chat_bridge/chat/server.py",
+        "tests/test_database.py",
+        "tests/chat/test_serve.py",
+        "specs/022-database-stops/spec.md",
+        "specs/022-database-stops/research.md",
+        "specs/022-database-stops/tasks.md"
+      ],
+      "checks": [
+        { "run": "uv run --no-sync pytest -q", "expect": { "exit": 0, "contains": " passed" } },
+        { "run": "uv run --no-sync ruff check .", "expect": { "exit": 0, "contains": "All checks passed!" } },
+        { "run": "uv run --no-sync ruff format --check . --exclude .specify", "expect": { "exit": 0, "contains": "already formatted" } },
+        { "run": "uv run --no-sync mypy chat_bridge", "expect": { "exit": 0, "contains": "Success: no issues found" } }
+      ]
+    }
+  ]
+}

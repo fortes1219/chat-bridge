@@ -3,26 +3,35 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core';
 import { useProposalKept } from '@/queries/use-strategy-query';
+import { useModelsQuery } from '@/queries/use-models-query';
 import StrategyPanel from '@/views/strategy/StrategyPanel.vue';
 import { provideStrategyEditors } from '@/views/strategy/composables/useStrategyEditors';
 import { LOCALES, UI_LOCALES, type MessageSchema } from '@/i18n';
 import { useLoginGate } from './composables/useLoginGate';
 import { useAddressState } from './composables/useAddressState';
 import { useAsk } from './composables/useAsk';
+import { usePageOutdated } from './composables/usePageOutdated';
 import LoginGate from './components/LoginGate.vue';
 import ProgramPicker from './components/ProgramPicker.vue';
 import ChatPanel from './components/ChatPanel.vue';
 
 // Nothing of the chat or the strategy screen is drawn until a program is logged in.
 const { states, status: gate, isChecking, checkAgain } = useLoginGate();
-const { language, program, effort, chooseLanguage, chooseProgram, chooseEffort } = useAddressState(states);
+// The models are read apart from the login states; a list that cannot be read leaves the choice out,
+// and a question then goes on the program's default.
+const { data: modelLists } = useModelsQuery();
+const listed = computed(() => modelLists.value ?? []);
+const { language, program, effort, models, model, chooseLanguage, chooseProgram, chooseEffort, chooseModel } =
+  useAddressState(states, listed);
 // A program that logged out since the page opened sends the page back to reading the states; a
 // proposal the service kept is now the open one of the strategy.
-const { exchanges, status, ask, stop } = useAsk(program, effort, {
+const { exchanges, status, ask, stop } = useAsk(program, effort, model, {
   onLoggedOut: checkAgain,
   onProposal: useProposalKept()
 });
 const open = computed(() => gate.value === 'open');
+// A page left open while the service was updated says so, and reloads only when the person asks.
+const { outdated, reload } = usePageOutdated();
 
 // The strategy sits beside the chat in a wide window and in a slide-over in a narrow one, which the
 // proposal card and the bar's button open.
@@ -80,6 +89,17 @@ function onChooseLanguage(value: string): void {
               @update:model-value="onChooseLanguage"
             />
           </div>
+          <div v-if="outdated" class="mx-auto w-full max-w-3xl px-4 pb-2">
+            <UAlert
+              data-test="page-outdated"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-refresh-cw"
+              :title="t('page.outdatedTitle')"
+              :description="t('page.outdated')"
+              :actions="[{ label: t('page.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
+            />
+          </div>
         </header>
         <div v-if="gate !== 'open'" class="flex min-h-0 overflow-y-auto p-4">
           <LoginGate :status="gate" :states="states" :checking="isChecking" @check-again="checkAgain" />
@@ -90,9 +110,12 @@ function onChooseLanguage(value: string): void {
           :exchanges="exchanges"
           :status="status"
           :effort="effort"
+          :models="models"
+          :model="model"
           @ask="ask"
           @stop="stop"
           @choose-effort="chooseEffort"
+          @choose-model="chooseModel"
           @open-strategy="strategyOpen = true"
         />
       </main>

@@ -14,6 +14,7 @@ from chat_bridge import cli
 from chat_bridge.chat.programs import Program as ProgramId
 from chat_bridge.collect import store
 from chat_bridge.truth import cli as truth_cli
+from chat_bridge.truth.maker import ATTEMPTS
 from tests.truth import stand_ins
 from tests.truth.stand_ins import CNA, FED, FOUND_DATE, PAGES, Program, record
 
@@ -114,13 +115,59 @@ def test_an_event_the_folder_has_is_removed_without_a_run(
     assert program.asked == [] and not places.collected.exists()
 
 
-def test_an_event_not_written_twice_is_kept_listed_and_tried_next_time(
+def test_an_event_with_nothing_on_the_targets_is_named_and_removed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def nothing(made: dict[str, Any]) -> None:
+        made["no_material"] = "Farm trade rules only."
+        for section in made["sections"]:
+            section["items"] = []
+
+    places = _stand_ins(monkeypatch, tmp_path, Program([record(nothing)]))
+    _store(places, about="A farm trade meeting")
+
+    code = _truth(places)
+
+    assert code == cli.EXIT_OK
+    assert list(places.truth.iterdir()) == [] and not places.collected.exists()
+    out = capsys.readouterr().out
+    assert "Event 1 of 1: no material    Farm trade rules only." in out
+    assert "1 with nothing on the targets, 0 not written." in out
+    assert (
+        "  [1] 2026-11-24  A farm trade meeting  (Farm trade rules only.)\n"
+        f"      {FED.url}\n      {CNA.url}\n"
+    ) in out
+    assert "uv run chat-bridge ingest" not in out
+
+
+def test_the_agent_is_shown_the_folders_latest_files_and_its_publishers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    program = Program([record()])
+    places = _stand_ins(monkeypatch, tmp_path, program)
+    for day in ("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"):
+        (places.truth / f"{day}-event.md").write_text(
+            f"---\ntitle: {day}\nsources:\n  - id: s1\n    url: https://a.example/{day}\n"
+            f"    publisher: 中央社（記者{day}）\n---\n",
+            encoding="utf-8",
+        )
+    _store(places)
+
+    assert _truth(places) == cli.EXIT_OK
+
+    system_prompt = program.asked[0][0]
+    assert "title: 2026-11-01" not in system_prompt
+    assert all(f"title: {day}" in system_prompt for day in ("2026-11-02", "2026-11-04"))
+    assert "<publishers>\n中央社\n</publishers>" in system_prompt
+
+
+def test_an_event_not_written_is_kept_listed_and_tried_next_time(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def bad(made: dict[str, Any]) -> None:
         made["exposure"] = ["crypto"]
 
-    places = _stand_ins(monkeypatch, tmp_path, Program([record(bad), record(bad)]))
+    places = _stand_ins(monkeypatch, tmp_path, Program([record(bad)] * ATTEMPTS))
     _store(places)
 
     code = _truth(places)

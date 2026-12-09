@@ -127,6 +127,8 @@ def test_each_events_pages_must_be_on_their_channels_site() -> None:
                     _page(cna_page, "cna"),
                     _page(cna_page, "cna"),
                     _page("https://m.www.federalreserve.gov/a.htm", "fed"),
+                    # The channel is on www.federalreserve.gov; without "www." it is the one site.
+                    _page("https://federalreserve.gov/b.htm", "fed"),
                     _page("https://made-up.example.org/fed", "fed"),
                     _page("https://www.cna.com.tw/news/3.aspx", "bbc"),
                 ],
@@ -142,7 +144,14 @@ def test_each_events_pages_must_be_on_their_channels_site() -> None:
     found = read_events(reply, LISTED, WINDOW)
 
     assert [(one.about, one.pages) for one in found.events] == [
-        ("TAIEX rises", (cna_page, "https://m.www.federalreserve.gov/a.htm"))
+        (
+            "TAIEX rises",
+            (
+                cna_page,
+                "https://m.www.federalreserve.gov/a.htm",
+                "https://federalreserve.gov/b.htm",
+            ),
+        )
     ]
     assert found.refused == (
         ("https://made-up.example.org/fed", "it is not on the site of channel fed"),

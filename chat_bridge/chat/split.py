@@ -171,9 +171,10 @@ async def split_question(
     series: list[str] | None = None,
     today: date | None = None,
     effort: Effort | None = None,
+    model: str | None = None,
 ) -> SplitOutcome:
     """Ask the program for the question's parts and the prices to look up, given the user's
-    holdings and the listed series, at the question's level. Never raises for a split that
+    holdings and the listed series, at the question's level and on its model. Never raises for a split that
     fails: the outcome says why, and the caller goes on with the question's own sections."""
     command: list[str] = []
     reported: list[Usage] = []
@@ -195,6 +196,7 @@ async def split_question(
                 SPLIT_SCHEMA,
                 on_start=command.extend,
                 effort=effort,
+                model=model,
                 on_usage=reported.append,
             ),
             SPLIT_TIMEOUT_SECONDS,

@@ -63,6 +63,7 @@ decision 1).
 - **FR-005**: Nothing else about the database changes: where it keeps its data, how it starts, how it stops.
 - **FR-006**: When a chat-bridge command's terminal goes away, it stops the database as the service's shutdown does (FR-002), before the process ends: on Windows from the console's close event, then the process ends as Windows ends it; on Linux and macOS from SIGHUP, then the process ends as SIGHUP's default ends it. Every other console event and signal, Ctrl+C and Ctrl+Break among them, is left as it is. A SIGHUP that was set to be ignored when the process started, as `nohup` sets it, stays ignored. The handler is registered once per process, from the main thread, when a command starts.
 - **FR-007**: The README in both languages says what happens to the database on Ctrl+C, on closing the terminal, and on a forced end.
+- **FR-008**: `chat-bridge` prints where the database is, so a database client can connect: once the service is ready, next to the chat page's address, and when it finds the service already running. The line gives the connection string, the port, the user and that there is no password, and says the port changes each time the database starts. The address is read from the database's own `postmaster.pid`; nothing is printed when there is none.
 
 ## Not done
 

@@ -11,7 +11,8 @@ vi.mock('@/service/api/strategy', async () => {
 });
 
 vi.mock('@/service/api/programs', () => ({
-  getPrograms: () => getProgramsMock()
+  getPrograms: () => getProgramsMock(),
+  getModels: () => Promise.resolve([])
 }));
 
 import ChatPage from '@/views/chat/ChatPage.vue';

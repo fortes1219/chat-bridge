@@ -1,10 +1,12 @@
 """What the two answering programs share: their names, their login states, their errors, and how
 they are stopped.
 
-Each program is a module with the same four functions, `login_status()`, `reply_in_shape()`,
-`web_reply_in_shape()` and `stream_answer()`, so the service picks one from a table and nothing
-else changes with the program. A chat question passes the level it is answered at; without one, a
-program runs at its model's own default. A run that reports its tokens hands them to `on_usage`.
+Each program is a module with the same five functions, `login_status()`, `models()`,
+`reply_in_shape()`, `web_reply_in_shape()` and `stream_answer()`, and a `DEFAULT_MODEL`, so the
+service picks one from a table and nothing else changes with the program. A chat question passes
+the level it is answered at and its model; without a level, a program runs at its model's own
+default, and a question that names no model runs on the program's `DEFAULT_MODEL`. A run that
+reports its tokens hands them to `on_usage`.
 """
 
 import asyncio
@@ -37,6 +39,14 @@ class Effort(StrEnum):
 
 # A question that names no level is answered at this one.
 DEFAULT_EFFORT = Effort.MEDIUM
+
+
+@dataclass(frozen=True)
+class ModelChoice:
+    """A model a program offers: the id it is started with and the name the page shows."""
+
+    id: str
+    name: str
 
 
 @dataclass(frozen=True)
@@ -80,6 +90,21 @@ class ProgramError(Exception):
     """An answering program could not be run, or it reported an error. The message says which."""
 
 
+class UnknownModelError(ProgramError):
+    """A question named a model its program does not offer. Raised before the program runs."""
+
+    def __init__(self, model: str, offered: Sequence[ModelChoice]) -> None:
+        ids = ", ".join(choice.id for choice in offered)
+        super().__init__(f"the model '{model}' is not offered; choose one of: {ids}")
+
+
+def chosen_model(model: str, offered: Sequence[ModelChoice]) -> str:
+    """The model a question names, when it is one of `offered`."""
+    if not any(choice.id == model for choice in offered):
+        raise UnknownModelError(model, offered)
+    return model
+
+
 async def end_process_tree(process: Process) -> str | None:
     """End a program and every process it started; why that failed, or None when all ended.
 
@@ -118,7 +143,12 @@ async def end_process_tree(process: Process) -> str | None:
 class AnsweringProgram(Protocol):
     """What the service needs from a program's module."""
 
+    # The model a question that names none runs on, the first `models()` lists.
+    DEFAULT_MODEL: str
+
     async def login_status(self) -> LoginStatus: ...
+
+    async def models(self) -> list[ModelChoice]: ...
 
     async def reply_in_shape(
         self,
@@ -128,6 +158,7 @@ class AnsweringProgram(Protocol):
         *,
         on_start: Callable[[list[str]], None],
         effort: Effort | None = None,
+        model: str | None = None,
         on_usage: UsageCallback | None = None,
     ) -> dict[str, Any]: ...
 
@@ -148,5 +179,6 @@ class AnsweringProgram(Protocol):
         *,
         on_start: Callable[[list[str]], None],
         effort: Effort | None = None,
+        model: str | None = None,
         on_usage: UsageCallback | None = None,
     ) -> AsyncIterator[str]: ...

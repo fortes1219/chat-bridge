@@ -44,6 +44,7 @@ PAGES = (FED, CNA)
 
 RECORD: dict[str, Any] = {
     "same_as": None,
+    "no_material": None,
     "title": "聯準會利率維持不變，加權指數收40122.35點",
     "slug": "fed-holds-taiex-rises",
     "event_date": "2026-11-24",
@@ -157,7 +158,8 @@ def maker(folder: Path, program: Program, *, conversions: Path | None = None) ->
         folder=folder,
         program=program,  # type: ignore[arg-type]
         name="Claude Code",
-        example=None,
+        examples=(),
+        publishers=(),
         conversions_file=conversions,
     )
 

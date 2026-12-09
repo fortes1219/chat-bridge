@@ -10,7 +10,8 @@ import { mountView } from '../../helpers/mount';
 
 const getProgramsMock = vi.fn<() => Promise<ProgramState[]>>();
 vi.mock('@/service/api/programs', () => ({
-  getPrograms: () => getProgramsMock()
+  getPrograms: () => getProgramsMock(),
+  getModels: () => Promise.resolve([])
 }));
 
 const getStrategyMock = vi.fn<() => Promise<Strategy>>();

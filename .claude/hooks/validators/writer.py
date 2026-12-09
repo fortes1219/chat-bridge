@@ -15,7 +15,7 @@ from utils.shell.reading import read_segment
 from utils.shell.words import command_segments
 from utils.shell.writes import DISCARD
 
-from validators import every_role
+from validators import contract, every_role
 from validators.self_protection import (
     PROTECTED_REASON,
     is_protected,
@@ -43,6 +43,7 @@ def check_file(caller: Caller, tool_name: str, path: Path) -> None:
         return
     if not is_inside(path, PROJECT_DIR):
         ask_and_log(caller, tool_name, f"Writes {path}, {OUTSIDE}.")
+    contract.check_edit(caller, tool_name, path)
     if is_inside(path, INTERNAL_DIR):
         # Internal notes, the project instructions and the skills: no spec gate, but on record.
         log(
@@ -108,6 +109,10 @@ def check_shell_writes(caller: Caller, tool_name: str, command: str) -> None:
             if not is_inside(path, PROJECT_DIR):
                 outside = outside or f"The command writes to {path}, {OUTSIDE}."
                 continue
+            if not every_role.REMOTE_PATH.match(
+                target
+            ):  # host:path is sent out, asked below
+                contract.check_edit(caller, tool_name, path)
             if any(
                 is_inside(path, folder)
                 for folder in (INTERNAL_DIR, SPECIFY_DIR, SPECS_DIR)

@@ -59,6 +59,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         *,
         on_start: Callable[[list[str]], None],
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> AsyncIterator[str]:
         seen["input_text"] = input_text

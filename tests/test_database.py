@@ -14,7 +14,7 @@ from typing import Any
 import psutil
 import pytest
 from pixeltable_pgserver.postgres_server import PostgresServer
-from pixeltable_pgserver.utils import DiskList
+from pixeltable_pgserver.utils import DiskList, PostmasterInfo
 
 from chat_bridge import database, hangup
 from chat_bridge.config import LOCAL_DATA_ENV
@@ -151,6 +151,54 @@ def test_a_hangup_stops_the_database_and_is_watched_once_per_process(
         database.stop_on_hangup.cache_clear()
 
     assert watched == [database.stop_server]
+
+
+TCP_PID = ["23456", "{pgdata}", "1796535940", "61134", "", "127.0.0.1", "", "ready"]
+SOCKET_PID = ["23456", "{pgdata}", "1796535940", "5432", "/tmp/pg", "", "", "ready"]
+
+
+def _postmaster(
+    monkeypatch: pytest.MonkeyPatch, pgdata: Path, lines: list[str], running: bool
+) -> None:
+    """A postmaster.pid in a folder of its own; whether its server runs is set, not looked up."""
+    monkeypatch.setattr(database, "pgdata_dir", lambda: pgdata)
+
+    def process_meta(info: PostmasterInfo, _data_dir: Path) -> None:
+        info.process = object() if running else None  # type: ignore[assignment]
+
+    monkeypatch.setattr(PostmasterInfo, "_init_process_meta", process_meta)
+    text = "\n".join(line.format(pgdata=pgdata.as_posix()) for line in lines)
+    (pgdata / "postmaster.pid").write_text(text + "\n", encoding="utf-8")
+
+
+def test_the_address_of_a_running_database_has_its_port(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _postmaster(monkeypatch, tmp_path, TCP_PID, running=True)
+
+    assert database.address() == database.Address(
+        "postgresql://postgres:@127.0.0.1:61134/chat_bridge", 61134
+    )
+
+
+def test_a_database_on_a_socket_has_no_port(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _postmaster(monkeypatch, tmp_path, SOCKET_PID, running=True)
+
+    assert database.address() == database.Address(
+        f"postgresql://postgres:@/chat_bridge?host={Path('/tmp/pg')}", None
+    )
+
+
+def test_a_stopped_database_has_no_address(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _postmaster(monkeypatch, tmp_path, TCP_PID, running=False)
+    assert database.address() is None
+
+    (tmp_path / "postmaster.pid").unlink()
+    assert database.address() is None
 
 
 def test_the_package_still_has_the_lock_and_the_reader_used() -> None:

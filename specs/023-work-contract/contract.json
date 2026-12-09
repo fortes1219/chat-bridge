@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "id": "1",
+      "title": "the guard compares the work against the contract",
+      "files": [
+        ".claude/hooks/",
+        ".claude/settings.json",
+        ".claude/CLAUDE.md",
+        "specs/023-work-contract/spec.md",
+        "specs/023-work-contract/plan.md",
+        "specs/023-work-contract/research.md",
+        "specs/023-work-contract/tasks.md"
+      ],
+      "checks": [
+        {
+          "run": "uv run --no-sync pytest .claude/hooks/tests",
+          "expect": { "exit": 0, "contains": "286 passed" }
+        }
+      ]
+    }
+  ]
+}

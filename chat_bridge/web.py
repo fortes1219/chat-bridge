@@ -54,7 +54,14 @@ NODE_VERSION = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 # The service's own paths. An unknown address under them is a 404, so a wrong request from the
 # page is not answered with the page itself.
-SERVICE_PATHS = frozenset({"chat"})
+SERVICE_PATHS = frozenset({"chat", "page"})
+# Where the page asks which build the service now serves.
+BUILD_PATH = "/page/build"
+# The page itself is checked with the service on every load, so a reload after an update gets the
+# new one; its files are named by their content hash and need no such header. Vite's build guide:
+# "make sure to set `Cache-Control: no-cache` on the HTML file, otherwise the old assets will be
+# still referenced."
+NO_CACHE = {"Cache-Control": "no-cache"}
 
 
 def _version_text(version: tuple[int, int, int]) -> str:
@@ -190,15 +197,30 @@ def prepare_page(frontend: Path = FRONTEND) -> Path:
     return dist
 
 
+def built_from(dist: Path) -> str | None:
+    """The sources a build was made from, as its stamp names them; none without a stamp."""
+    stamp = dist / STAMP_FILE
+    return stamp.read_text(encoding="utf-8").strip() if stamp.is_file() else None
+
+
 def mount_page(app: FastAPI, dist: Path) -> None:
-    """Serve the built page at `/`.
+    """Serve the built page at `/`, and which build it is at BUILD_PATH.
 
     A file of the build is sent as it is. Any other address gets `index.html`, so the page can
     keep its state in the address and a reload still opens it.
+
+    A page left open while the service was updated runs the build it was loaded with. It keeps
+    the build it read first and reads it again after each reconnection, so it can tell the
+    person to reload when the two differ, as Mattermost's web app does with its build hash.
     """
     root = dist.resolve()
     index = root / "index.html"
+    build = built_from(root)
     app.mount("/assets", StaticFiles(directory=root / "assets"), name="page-assets")
+
+    @app.get(BUILD_PATH, include_in_schema=False)
+    async def page_build() -> dict[str, str | None]:
+        return {"build": build}
 
     @app.get("/{path:path}", include_in_schema=False)
     async def page(path: str) -> FileResponse:
@@ -206,6 +228,6 @@ def mount_page(app: FastAPI, dist: Path) -> None:
             raise HTTPException(status_code=404)
         file = (root / path).resolve()
         # A path that leads out of the build, such as one with "..", gets the page instead.
-        if path and file.is_file() and file.is_relative_to(root):
+        if path and file != index and file.is_file() and file.is_relative_to(root):
             return FileResponse(file)
-        return FileResponse(index)
+        return FileResponse(index, headers=NO_CACHE)

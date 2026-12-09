@@ -1,5 +1,6 @@
 """A file written in the sample files' layout: the 71 files' own values give back their bytes;
-the rule for `event_time`; and the latest file shown to the agent as an example."""
+the rule for `event_time`; the latest files shown to the agent as examples, and the publisher names
+the folder's files use."""
 
 import re
 from datetime import date
@@ -16,8 +17,9 @@ from chat_bridge.truth.truth_files import (
     SourceEntry,
     TruthFile,
     event_moment,
-    example,
+    examples,
     front_matter,
+    publishers,
     render,
 )
 
@@ -34,7 +36,7 @@ def _file(front: dict[str, object], sections: tuple[Section, ...] = ()) -> Truth
     return TruthFile(
         title=str(front["title"]),
         event_date=front["event_date"],  # type: ignore[arg-type]
-        event_time=None,
+        event_time=front.get("event_time"),  # type: ignore[arg-type]
         targets=tuple(front["targets"]),  # type: ignore[call-overload]
         markets=tuple(front["markets"]),  # type: ignore[call-overload]
         tickers=tuple(str(one) for one in front["tickers"]),  # type: ignore[attr-defined]
@@ -88,7 +90,8 @@ def test_every_sample_item_line_is_written_back() -> None:
 
     text = render(_file(front, (Section("事件發生", tuple(items), ()),)))
 
-    assert len(lines) == 510
+    # The 71 sample files of 2026-11-18 have 510 items; files `truth` writes add to them.
+    assert len(lines) >= 510
     assert [line for line in text.split("\n") if _ITEM.match(line)] == lines
 
 
@@ -124,7 +127,7 @@ def test_an_event_time_with_its_offset_is_the_moment() -> None:
         "2026-11-17-us-stocks-another-wipeout.md",
     ],
 )
-def test_the_example_is_the_latest_file_without_a_market_section(
+def test_the_latest_example_is_the_latest_file_without_a_market_section(
     tmp_path: Path, name: str
 ) -> None:
     text = (TRUTH_FOLDER / name).read_text(encoding="utf-8")
@@ -136,8 +139,9 @@ def test_the_example_is_the_latest_file_without_a_market_section(
     later = text.find("\n## ", section)
     after = later + 1 if later != -1 else text.index("> significance 依據", section)
 
-    shown = example(tmp_path)
+    older, shown = examples(tmp_path)
 
+    assert older == "older\n"
     assert shown == (text[:data_sources] + text[front_end:section] + text[after:])
     assert "  - id: s1\n" in shown and "## 相關標的\n" in shown
     assert shown.endswith(text[text.index("> significance 依據") :])
@@ -154,4 +158,37 @@ def test_a_file_without_a_market_section_is_the_example_as_it_is(
     )
     (tmp_path / "2026-12-01-new.md").write_text(new, encoding="utf-8")
 
-    assert example(tmp_path) == new
+    assert examples(tmp_path) == (new,)
+
+
+def test_the_examples_are_the_three_latest_files_oldest_first(tmp_path: Path) -> None:
+    for day in ("2026-11-02", "2026-11-01", "2026-11-04", "2026-11-03"):
+        (tmp_path / f"{day}-event.md").write_text(f"{day}\n", encoding="utf-8")
+
+    assert examples(tmp_path) == ("2026-11-02\n", "2026-11-03\n", "2026-11-04\n")
+    assert examples(tmp_path / "none") == ()
+
+
+def test_the_publishers_are_each_name_once_without_what_follows_the_bracket(
+    tmp_path: Path,
+) -> None:
+    def write(name: str, sources: list[dict[str, str]]) -> None:
+        front = yaml.safe_dump({"title": name, "sources": sources}, allow_unicode=True)
+        (tmp_path / name).write_text(
+            f"---\n{front}---\n\n## 事件發生\n", encoding="utf-8"
+        )
+
+    write(
+        "2026-11-01-a.md",
+        [
+            {"id": "s1", "publisher": "中央社（記者張建中）"},
+            {"id": "s2", "publisher": "Honolulu Star-Advertiser（Bloomberg News）"},
+            {"id": "d1", "publisher": "Yahoo Finance chart API（程式下載的日線收盤）"},
+        ],
+    )
+    write(
+        "2026-11-02-b.md",
+        [{"id": "s1", "publisher": "中央社"}, {"id": "s2", "publisher": "CNBC"}],
+    )
+
+    assert publishers(tmp_path) == ("中央社", "Honolulu Star-Advertiser", "CNBC")

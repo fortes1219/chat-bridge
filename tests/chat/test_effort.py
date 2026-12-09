@@ -35,7 +35,11 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         return [SECTION]
 
     async def answer(
-        question: str, sections: object, program: object, effort: Effort
+        question: str,
+        sections: object,
+        program: object,
+        effort: Effort,
+        model: object = None,
     ) -> AsyncIterator[ChatDelta]:
         yield ChatDelta(type="response.output_text.delta", delta=effort.value)
 
@@ -156,6 +160,7 @@ def test_every_run_of_a_question_is_at_its_level(
         *,
         series: object = None,
         effort: object = None,
+        model: object = None,
     ) -> SplitOutcome:
         seen["split"] = effort
         return SplitOutcome()
@@ -166,6 +171,7 @@ def test_every_run_of_a_question_is_at_its_level(
         *,
         on_start: Any,
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> AsyncIterator[str]:
         seen["answer"] = effort

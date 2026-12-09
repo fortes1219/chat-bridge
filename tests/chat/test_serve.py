@@ -12,8 +12,15 @@ import uvicorn
 
 from chat_bridge import cli, web
 from chat_bridge.chat import server
-from chat_bridge.database import SchemaMismatchError
+from chat_bridge.database import Address, SchemaMismatchError
 from chat_bridge.ingest import service as ingest_service
+
+DATABASE_ADDRESS = Address("postgresql://postgres:@127.0.0.1:61134/chat_bridge", 61134)
+DATABASE_LINE = (
+    "Database clients connect to postgresql://postgres:@127.0.0.1:61134/chat_bridge "
+    "(user postgres, no password, port 61134). The address changes each time the database "
+    "starts."
+)
 
 
 @pytest.fixture
@@ -52,6 +59,7 @@ def started(
     monkeypatch.setattr(
         server, "open_when_ready", lambda *args: calls["waiter"].append(args)
     )
+    monkeypatch.setattr(server, "address", lambda: DATABASE_ADDRESS)
     yield calls
 
 
@@ -81,6 +89,21 @@ def test_a_free_port_starts_the_service_and_opens_the_page_once_it_answers(
     ]
     assert started["waiter"] == [("127.0.0.1", 8000, "http://127.0.0.1:8000")]
     assert "The chat page is at http://127.0.0.1:8000" in caplog.text
+    assert DATABASE_LINE in caplog.text
+
+
+def test_no_database_line_when_the_database_does_not_run(
+    started: dict[str, list[object]],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(server, "port_is_free", lambda host, port: True)
+    monkeypatch.setattr(server, "address", lambda: None)
+    caplog.set_level("INFO", logger="chat_bridge")
+
+    server.serve(open_browser=False)
+
+    assert "Database clients connect" not in caplog.text
 
 
 def test_without_the_browser_nothing_is_opened(
@@ -106,6 +129,7 @@ def test_a_port_held_by_chat_bridge_says_it_is_running_and_opens_that_page(
     assert server.serve() == cli.EXIT_OK
 
     assert "Already running. The chat page is at http://127.0.0.1:8000" in caplog.text
+    assert DATABASE_LINE in caplog.text
     assert started["browser"] == ["http://127.0.0.1:8000"]
     assert started["uvicorn"] == []
     # The running service keeps its page and its database to itself.

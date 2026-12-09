@@ -22,7 +22,7 @@ from chat_bridge.chat import claude_code
 from chat_bridge.chat.programs import AnsweringProgram, ProgramError
 from chat_bridge.collect.pages import Page
 from chat_bridge.truth import record
-from chat_bridge.truth.record import Again, Record, Source, Window
+from chat_bridge.truth.record import Again, NoMaterial, Record, Source, Window
 from chat_bridge.truth.rules import Rules
 from chat_bridge.truth.truth_files import (
     FolderEvent,
@@ -33,11 +33,13 @@ from chat_bridge.truth.truth_files import (
 )
 
 logger = logging.getLogger(__name__)
-Kind = Literal["written", "unchanged", "refused"]
+Kind = Literal["written", "unchanged", "no material", "refused"]
 # The limit the chat gives one run of a program.
 TIME_LIMIT_SECONDS = claude_code.ANSWER_TIMEOUT_SECONDS
-# The record is asked for once more with the reasons, as instructor re-asks once by default.
-ATTEMPTS = 2
+# A record that fails is asked for again with the reasons, as instructor re-asks and as
+# tech-news-digest has its agent "Fix every error and rerun until passing". Twice was not enough
+# on 2026-12-04: a Taiwan day came back 604 and then 514 Chinese characters against 498.
+ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,9 @@ class Maker:
     folder: Path
     program: AnsweringProgram
     name: str
-    example: str | None
+    # The folder's latest files and the publisher names its files use, read once for the run.
+    examples: tuple[str, ...]
+    publishers: tuple[str, ...]
     # Where the number conversions are recorded; None to record none.
     conversions_file: Path | None
     existing: list[FolderEvent] = field(default_factory=list)
@@ -116,9 +120,10 @@ class Maker:
         accessed: date,
         held: list[FolderEvent],
         tell: Callable[[str], None],
-    ) -> Record | FolderEvent:
-        """The checked record, or the folder's file the agent says the event already is."""
-        prompt = record.system_prompt(self.rules, self.example)
+    ) -> Record | FolderEvent | NoMaterial:
+        """The checked record, the folder's file the agent says the event already is, or the
+        agent's reason there is nothing to write."""
+        prompt = record.system_prompt(self.rules, self.examples, self.publishers)
         schema = record.record_schema(
             self.rules,
             [source.id for source in sources],
@@ -144,6 +149,9 @@ class Maker:
             same = record.same_as(reply, held)
             if same is not None:
                 return same
+            nothing = record.no_material(reply)
+            if nothing is not None:
+                return nothing
             made, reasons = record.check_record(
                 reply, sources, self.rules, window, accessed
             )
@@ -185,6 +193,8 @@ class Maker:
                 return EventOutcome(
                     about, "unchanged", f"the folder has it: {made.path.name}"
                 )
+            if isinstance(made, NoMaterial):
+                return EventOutcome(about, "no material", made.reason)
         except _Refused as error:
             return EventOutcome(about, "refused", str(error))
         # From here to the end nothing waits, so no other event runs in between.

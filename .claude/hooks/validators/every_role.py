@@ -16,7 +16,7 @@ SHELL_RULES: tuple[tuple[re.Pattern[str], str, str], ...] = (
     (
         re.compile(r"\bgit\b[^|;&\n]*\b(commit|push)\b"),
         "deny",
-        "Only the Owner commits and pushes.",
+        "Only the Owner pushes; the writer commits only after the Owner's own (commit).",
     ),
     (
         re.compile(

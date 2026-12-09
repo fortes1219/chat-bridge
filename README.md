@@ -2,6 +2,11 @@ English | [繁體中文](README_tzh.md)
 
 # chat-bridge
 
+> To run the demo, [install Claude Code or Codex CLI](#quick-start) and sign in with **your own account**.
+> The demo calls the model through that CLI and uses your account’s model allowance.
+> CLI sign-in gives the demo model access without a provider API key. The web UI uses a local API at `127.0.0.1`.
+> Keep the service on your own machine to prevent others from using your model allowance remotely.
+
 ![Which market news matters to my holdings? Portfolio research with sources and allocation previews.](docs/readme-cover.png)
 
 [View the presentation in English](https://chat-bridge.akasa-lab.dev/en/)
@@ -241,8 +246,10 @@ uv run chat-bridge ingest data/truth
    blocks local and private addresses, and limits downloads to 20 MB. Download PDF files separately
    and use `ingest` on them.
 2. **Write event records.** `truth` turns collected pages into sourced Markdown records in
-   `data/truth`. It checks source excerpts, language, approved vocabulary and numeric notation.
-   It retries a rejected draft once and keeps events that still fail for a later run.
+   `data/truth`. It checks source excerpts, language, approved vocabulary, numeric notation and
+   the length ceilings in the event format. It retries a rejected draft up to twice and keeps events that
+   still fail for a later run. An event whose pages hold nothing on the collection targets is not
+   written; the run names it with its page addresses and drops it from the queue.
    `--limit 3` processes three events, and `--workers 2` reduces the default concurrency from
    five to two. `--into` changes where records are written. Successful events are removed from
    the collection queue even when you write to a custom folder. To regenerate them in the default

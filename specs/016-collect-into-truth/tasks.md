@@ -54,3 +54,34 @@ One fix commit each.
 - [x] T028 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
 - [x] T029 `chat_bridge/truth/record.py`: the full stop that ends an item inside its closing quotation mark is moved after the mark before the checks; a quotation in the middle and `..."` are left as written (research decision 27); tests.
 - [x] T030 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
+
+## Fixes after the reviewer's check of the 2026-12-03 run
+
+One fix commit, after the real run (SC-008).
+
+- [x] T031 `docs/truth_format.md`: the table of length ceilings, measured from the 71 files, with their medians beside them, said to be ceilings, not targets (FR-011, research decision 29).
+- [x] T032 `chat_bridge/truth/rules.py`: the ceilings read from that table; a format without it stops the command; tests.
+- [x] T033 `chat_bridge/truth/record.py`: `no_material` in the schema, refused beside items; each ceiling counted, the front matter's too, one reason per ceiling passed; tests (SC-007) (FR-012, FR-014).
+- [x] T034 `chat_bridge/truth/writing_prompt.md`, `record.py`, `truth_files.py`: what to write and each fact once (decision 30); three examples and the folder's publisher names (decision 31, FR-013); tests.
+- [x] T035 `chat_bridge/truth/maker.py`, `cli.py`: an event with no material is not written, is named with its reason and page addresses, and its stored folder is removed (decision 32, FR-014); tests.
+- [x] T036 `chat_bridge/collect/pages.py`, `store.py`, `chat_bridge/truth/record.py`: each page's author kept and shown in its source tag (FR-015, decision 33); tests.
+- [x] T037 `README.md`, `README_tzh.md`: an event whose pages hold nothing on the targets is not written.
+- [x] T038 Checks (ruff, ruff format, mypy, fast suite), `git ls-files --eol`; hand the work to the reviewer.
+- [x] T039 Ask the maintainer for consent, then the smallest real run (SC-008); set each file beside the one written before and beside the 71; record it in research.md, Runs.
+- [x] T040 The file list and one commit message to the maintainer.
+
+## Key events only, three pages each, a page's date bounded by the window (2026-12-04)
+
+One fix commit. The maintainer: a page's date is the report's own date (a live page keeps its
+own); find three sources including Reuters and an authority, not every page; only the events
+that had a real effect, not one a day.
+
+- [x] T041 `chat_bridge/collect/channels_prompt.md`, `channels.py`, `grouping_prompt.md`, `grouping.py`, `cli.py`: only key events; at most `sources` pages an event (the format's table), official first, then a Reuters story, then the page that adds most; `collect` keeps no more (research decision 34).
+- [x] T042 `chat_bridge/collect/pages.py`, `cli.py`: from the channels, a page's date is not taken from before the window's start (htmldate's `min_date`) (research decision 35).
+- [x] T043 `docs/truth_format.md`, `chat_bridge/truth/rules.py`, `record.py`: the `sources` ceiling, 3, and a record citing more is refused; tests.
+- [x] T044 The run: `collect --until 2026-12-01`, then `truth` into `data/truth` (research, Runs).
+- [x] T045 The file lists and the two commit messages to the maintainer, after the reviewer's reading. (He did not commit: the 11-30 Taiwan day and the pages without `www.` were to be fixed first, and the files had no Reuters story.)
+- [x] T046 `chat_bridge/collect/channels.py`: a page without `www.` is on its channel's site (research decision 36); a test.
+- [x] T047 `chat_bridge/collect/channels_prompt.md`: a Reuters story is looked for on the channel that carries Reuters for every event and is not left out as a repeat (research decision 36).
+- [x] T048 `chat_bridge/truth/maker.py`, `cli.py`, both READMEs: a record is asked for up to three times (research decision 36); tests.
+- [x] T049 The run again from the channels, then `truth`; the two runs put together; the file lists and the two commit messages to the maintainer.

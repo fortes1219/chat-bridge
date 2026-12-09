@@ -47,6 +47,7 @@ class _Program:
         *,
         on_start: Callable[[list[str]], None],
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> dict[str, Any]:
         on_start(["program", "split"])
@@ -367,6 +368,7 @@ def answering(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         *,
         on_start: Callable[[list[str]], None],
         effort: object = None,
+        model: object = None,
         on_usage: object = None,
     ) -> AsyncIterator[str]:
         seen["system_prompt"] = system_prompt
