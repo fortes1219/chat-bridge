@@ -2,6 +2,11 @@ English | [繁體中文](README_tzh.md)
 
 # chat-bridge
 
+> To run the demo, [install Claude Code or Codex CLI](#quick-start) and sign in with **your own account**.
+> The demo calls the model through that CLI and uses your account’s model allowance.
+> CLI sign-in gives the demo model access without a provider API key. The web UI uses a local API at `127.0.0.1`.
+> Keep the service on your own machine to prevent others from using your model allowance remotely.
+
 ![Which market news matters to my holdings? Portfolio research with sources and allocation previews.](docs/readme-cover.png)
 
 [View the presentation in English](https://chat-bridge.akasa-lab.dev/en/)
@@ -89,8 +94,9 @@ investment advice.
    heading paths so a citation can point to the relevant passage. PDFs use page labels and the
    text already in the file. Scanned PDFs need OCR before import. Long passages are split at
    natural breaks using the embedding model's 512-token limit. Markdown tables stay whole.
-2. **Find related passages.** Hybrid search combines jieba keyword search and local bge-m3
-   embeddings with Reciprocal Rank Fusion. Chinese and English queries can retrieve passages in
+2. **Find related passages.** Hybrid search combines BM25 keyword ranking over jieba words and
+   local bge-m3 embeddings with Reciprocal Rank Fusion. A rare word weighs more than a common
+   one, and a question's long words also match their shorter parts. Chinese and English queries can retrieve passages in
    either language. The synonym list expands names such as 費半 to 費城半導體指數 and SOX. Markdown
    tables are indexed separately for keyword search and ranked below matching prose.
 3. **Cover each part of the question.** Chat keeps the original question's top eight results,
