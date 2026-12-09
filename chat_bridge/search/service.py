@@ -1,10 +1,9 @@
 """Hybrid search over the stored sections: keyword ranking and vector ranking, merged.
 
-The search follows the hybrid search of the Azure rag-postgres template: each method ranks its
-best candidates, and Reciprocal Rank Fusion merges the two lists. The vector side is a query on
-pgvector; the keyword side is BM25 over the stored entries (keyword_index), with the question
-cut by the same jieba tokenizer that built the entries' words. The question is embedded with the
-same model as the documents.
+The query follows the hybrid search of the Azure rag-postgres template: each method ranks its
+best candidates, and Reciprocal Rank Fusion merges the two lists. The keyword query comes from
+the same jieba tokenizer that built the index, and the question is embedded with the same
+model as the documents.
 
 In the Azure template one row is one item. Here, as in MaxKB, several search entries point
 at one section, and the section is the item: each method first keeps every section's best
@@ -20,8 +19,9 @@ are not removed from it.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
-from sqlalchemy import Integer, column, func, or_, select, text
+from sqlalchemy import Float, Integer, Row, column, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
@@ -36,9 +36,8 @@ from chat_bridge.ingest.models import (
     Section,
     TokenizerState,
 )
-from chat_bridge.search.keyword_index import keyword_index
 from chat_bridge.synonyms import load_synonyms
-from chat_bridge.tokenizer import DICTIONARY_BLOB_SHA1, build_tokenizer, query_terms
+from chat_bridge.tokenizer import DICTIONARY_BLOB_SHA1, build_tokenizer, query_clauses
 
 # The Azure template takes 20 candidates from each method and fuses them with k = 60.
 CANDIDATES_PER_METHOD = 20
@@ -62,7 +61,7 @@ AVAILABLE_ON_DATE = (
 # iterative scans keep scanning until enough rows pass; and for a filter on distance, take
 # the nearest rows in a MATERIALIZED CTE, other filters inside it, and the distance filter
 # outside. Rows with no embedding, which are tables, never enter the vector side.
-VECTOR_QUERY = text(
+HYBRID_QUERY = text(
     f"""
     WITH vector_entries AS MATERIALIZED (
         SELECT entries.section_id, entries.embedding_bge_m3 <=> :embedding AS distance
@@ -72,13 +71,45 @@ VECTOR_QUERY = text(
         WHERE entries.embedding_bge_m3 IS NOT NULL AND {AVAILABLE_ON_DATE}
         ORDER BY entries.embedding_bge_m3 <=> :embedding
         LIMIT :candidates
+    ),
+    vector_search AS (
+        SELECT section_id, RANK () OVER (ORDER BY MIN(distance)) AS rank
+        FROM vector_entries
+        WHERE 1 - distance > :min_similarity
+        GROUP BY section_id
+    ),
+    fulltext_entries AS (
+        SELECT entries.section_id, ts_rank_cd(entries.search_vector, query, 32) AS relevance
+        FROM search_entries entries
+        JOIN sections ON sections.id = entries.section_id
+        JOIN documents ON documents.id = sections.document_id
+        CROSS JOIN websearch_to_tsquery('simple', :query) query
+        WHERE entries.search_vector @@ query AND {AVAILABLE_ON_DATE}
+        ORDER BY relevance DESC
+        LIMIT :candidates
+    ),
+    fulltext_search AS (
+        SELECT section_id, RANK () OVER (ORDER BY MAX(relevance) DESC) AS rank
+        FROM fulltext_entries
+        GROUP BY section_id
     )
-    SELECT section_id, RANK () OVER (ORDER BY MIN(distance)) AS rank
-    FROM vector_entries
-    WHERE 1 - distance > :min_similarity
-    GROUP BY section_id
+    SELECT
+        COALESCE(vector_search.section_id, fulltext_search.section_id) AS id,
+        COALESCE(1.0 / (:k + vector_search.rank), 0.0)
+            + COALESCE(1.0 / (:k + fulltext_search.rank), 0.0) AS score,
+        vector_search.rank AS vector_rank,
+        fulltext_search.rank AS keyword_rank
+    FROM vector_search
+    FULL OUTER JOIN fulltext_search ON vector_search.section_id = fulltext_search.section_id
+    ORDER BY score DESC, id
+    LIMIT :limit
     """
-).columns(column("section_id", Integer), column("rank", Integer))
+).columns(
+    column("id", Integer),
+    column("score", Float),
+    column("vector_rank", Integer),
+    column("keyword_rank", Integer),
+)
 # Strict ordering keeps the vector candidates in exact distance order (pgvector 0.8.0 and later).
 ITERATIVE_SCAN = text("SET LOCAL hnsw.iterative_scan = strict_order")
 
@@ -131,42 +162,13 @@ class SearchResult:
     undated_left_out: int = 0
 
 
-@dataclass(frozen=True)
-class Ranked:
-    """A section's place after the two lists are merged."""
-
-    id: int
-    score: float
-    vector_rank: int | None
-    keyword_rank: int | None
-
-
-def fuse(vector: dict[int, int], keyword: dict[int, int], limit: int) -> list[Ranked]:
-    """Reciprocal Rank Fusion of the two methods' section ranks, as the Azure template's query
-    sums 1 / (k + rank) over the methods; equal scores are ordered by section id."""
-    merged = [
-        Ranked(
-            section_id,
-            sum(
-                1.0 / (RRF_K + rank)
-                for rank in (vector.get(section_id), keyword.get(section_id))
-                if rank is not None
-            ),
-            vector.get(section_id),
-            keyword.get(section_id),
-        )
-        for section_id in vector.keys() | keyword.keys()
-    ]
-    merged.sort(key=lambda ranked: (-ranked.score, ranked.id))
-    return merged[:limit]
-
-
-def _snippet(content: str, terms: list[str]) -> str:
+def _snippet(content: str, clauses: list[str]) -> str:
     """A window of the content around the first word of the query that it contains."""
     flat = " ".join(content.split())
     lowered = flat.lower()
+    words = [word.lower() for clause in clauses for word in clause.split()]
     found = [
-        position for position in (lowered.find(term) for term in terms) if position >= 0
+        position for position in (lowered.find(word) for word in words) if position >= 0
     ]
     start = max(min(found) - SNIPPET_RADIUS, 0) if found else 0
     end = min(start + 2 * SNIPPET_RADIUS, len(flat))
@@ -252,33 +254,33 @@ async def search_many(
                 raise IndexMismatchError
 
             embeddings = embed_queries(load_model(), questions)
-            keywords = await keyword_index(session, tokenizer)
             undated_left_out = 0 if as_of is None else await _undated_files(session)
             await session.execute(ITERATIVE_SCAN)
             results = []
             for question, embedding in zip(questions, embeddings, strict=True):
-                terms = query_terms(tokenizer, question, synonyms.expand(question))
-                vector_rows = await session.execute(
-                    VECTOR_QUERY,
-                    {
-                        "embedding": embedding,
-                        "as_of": as_of,
-                        "min_similarity": MIN_SIMILARITY,
-                        "candidates": candidates,
-                    },
-                )
-                ranked = fuse(
-                    {row.section_id: row.rank for row in vector_rows},
-                    keywords.ranks(terms, as_of, candidates),
-                    limit,
-                )
-                hits = await _hits(session, ranked, terms)
-                results.append(SearchResult(" ".join(terms), hits, undated_left_out))
+                clauses = query_clauses(tokenizer, question, synonyms.expand(question))
+                query = " or ".join(clauses)
+                ranked = (
+                    await session.execute(
+                        HYBRID_QUERY,
+                        {
+                            "query": query,
+                            "embedding": embedding,
+                            "as_of": as_of,
+                            "min_similarity": MIN_SIMILARITY,
+                            "candidates": candidates,
+                            "k": RRF_K,
+                            "limit": limit,
+                        },
+                    )
+                ).all()
+                hits = await _hits(session, ranked, clauses)
+                results.append(SearchResult(query, hits, undated_left_out))
     return results
 
 
 async def _hits(
-    session: AsyncSession, ranked: Sequence[Ranked], terms: list[str]
+    session: AsyncSession, ranked: Sequence[Row[Any]], clauses: list[str]
 ) -> list[SearchHit]:
     """The ranked rows as hits, in rank order, each with its section's text and file."""
     if not ranked:
@@ -303,7 +305,7 @@ async def _hits(
             title=by_id[row.id].title,
             event_date=by_id[row.id].event_date,
             heading=by_id[row.id].Section.heading,
-            snippet=_snippet(by_id[row.id].Section.content, terms),
+            snippet=_snippet(by_id[row.id].Section.content, clauses),
             markets=tuple(by_id[row.id].markets),
             event_time=by_id[row.id].event_time,
             content=by_id[row.id].Section.content,
