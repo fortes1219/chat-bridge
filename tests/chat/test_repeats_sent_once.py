@@ -151,6 +151,7 @@ def test_the_page_and_the_record_keep_every_source_and_the_record_keeps_what_was
         *,
         series: object = None,
         effort: object = None,
+        model: object = None,
     ) -> SplitOutcome:
         return SplitOutcome()
 
@@ -160,6 +161,7 @@ def test_the_page_and_the_record_keep_every_source_and_the_record_keeps_what_was
         *,
         on_start: Any,
         effort: object = None,
+        model: object = None,
         on_usage: Any = None,
     ) -> AsyncIterator[str]:
         given.append(input_text)

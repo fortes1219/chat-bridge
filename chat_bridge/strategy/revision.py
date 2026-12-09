@@ -145,10 +145,12 @@ async def revision_reply(
     *,
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> RevisionReply:
-    """Run the program once, at the question's level, for the answer and the proposal. Raises
-    ProgramError when the run fails, takes too long, or its reply is not that shape."""
+    """Run the program once, at the question's level and on its model, for the answer and the
+    proposal. Raises ProgramError when the run fails, takes too long, or its reply is not that
+    shape."""
     try:
         reply: dict[str, Any] = await asyncio.wait_for(
             program.reply_in_shape(
@@ -157,6 +159,7 @@ async def revision_reply(
                 PROPOSAL_SCHEMA,
                 on_start=on_start,
                 effort=effort,
+                model=model,
                 on_usage=on_usage,
             ),
             ANSWER_TIMEOUT_SECONDS,

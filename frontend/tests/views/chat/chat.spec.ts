@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, type VueWrapper } from '@vue/test-utils';
 import type { Router } from 'vue-router';
 import { CanceledError } from 'axios';
-import type { ProgramState } from '@/service/api/programs';
+import type { ProgramModels, ProgramState } from '@/service/api/programs';
 import type { ChatEvent, ChatRequest } from '@/service/api/chat';
 import { CONTEXT_EVENT, PRICES, completedEvent, textEvent } from '../../helpers/sse';
 import { mountView } from '../../helpers/mount';
 import { getSampleQuestionsMock } from '../../helpers/samples';
 
 const getProgramsMock = vi.fn<() => Promise<ProgramState[]>>();
+const getModelsMock = vi.fn<() => Promise<ProgramModels[]>>();
 // The strategy beside the chat reads a fixed strategy, so no test reaches the network for it.
 vi.mock('@/service/api/strategy', async () => {
   const { STRATEGY } = await import('../../helpers/strategy');
@@ -16,7 +17,8 @@ vi.mock('@/service/api/strategy', async () => {
 });
 
 vi.mock('@/service/api/programs', () => ({
-  getPrograms: () => getProgramsMock()
+  getPrograms: () => getProgramsMock(),
+  getModels: () => getModelsMock()
 }));
 
 const askMock = vi.fn<(input: ChatRequest, signal?: AbortSignal) => AsyncGenerator<ChatEvent, void, undefined>>();
@@ -26,7 +28,21 @@ vi.mock('@/service/api/chat', () => ({
 
 import ChatPage from '@/views/chat/ChatPage.vue';
 import EffortPicker from '@/views/chat/components/EffortPicker.vue';
+import ModelPicker from '@/views/chat/components/ModelPicker.vue';
 
+// Claude Code's list starts with a named model, not Codex's `default`.
+const CLAUDE_MODELS = [
+  { id: 'opus', name: 'Opus' },
+  { id: 'sonnet', name: 'Sonnet' }
+];
+const CODEX_MODELS = [
+  { id: 'default', name: 'Default' },
+  { id: 'gpt-a', name: 'GPT-A' }
+];
+const MODEL_LISTS: ProgramModels[] = [
+  { program: 'claude-code', models: CLAUDE_MODELS },
+  { program: 'codex', models: CODEX_MODELS }
+];
 const CODEX_ONLY: ProgramState[] = [
   { program: 'claude-code', state: 'not logged in' },
   { program: 'codex', state: 'logged in' }
@@ -80,6 +96,8 @@ let router: Router;
 
 beforeEach(() => {
   getProgramsMock.mockReset();
+  getModelsMock.mockReset();
+  getModelsMock.mockResolvedValue(MODEL_LISTS);
   askMock.mockReset();
 });
 
@@ -157,7 +175,7 @@ describe('asking a question', () => {
     await flushPromises();
 
     expect(askMock).toHaveBeenCalledWith(
-      { question: 'Fed?', program: 'codex', effort: 'medium' },
+      { question: 'Fed?', program: 'codex', effort: 'medium', model: 'default' },
       expect.any(AbortSignal)
     );
     expect(page.find('[data-test="not-sent"]').exists()).toBe(false);
@@ -197,7 +215,7 @@ describe('asking a question', () => {
 
     await typeAndSend(page, 'Fed?');
     expect(askMock).toHaveBeenCalledWith(
-      { question: 'Fed?', program: 'codex', effort: 'medium' },
+      { question: 'Fed?', program: 'codex', effort: 'medium', model: 'default' },
       expect.any(AbortSignal)
     );
 
@@ -429,7 +447,7 @@ describe('asking a question', () => {
     askMock.mockImplementationOnce(second.events);
     await typeAndSend(page, 'second');
     expect(askMock).toHaveBeenLastCalledWith(
-      { question: 'second', program: 'codex', effort: 'medium' },
+      { question: 'second', program: 'codex', effort: 'medium', model: 'default' },
       expect.any(AbortSignal)
     );
   });
@@ -453,7 +471,7 @@ describe('asking a question', () => {
     askMock.mockImplementationOnce(second.events);
     await typeAndSend(page, 'second');
     expect(askMock).toHaveBeenLastCalledWith(
-      { question: 'second', program: 'codex', effort: 'medium' },
+      { question: 'second', program: 'codex', effort: 'medium', model: 'default' },
       expect.any(AbortSignal)
     );
   });
@@ -556,7 +574,7 @@ describe('asking a question', () => {
     await flushPromises();
 
     expect(askMock).toHaveBeenLastCalledWith(
-      { question: 'second', program: 'codex', effort: 'medium' },
+      { question: 'second', program: 'codex', effort: 'medium', model: 'default' },
       expect.any(AbortSignal)
     );
     expect(page.findAll('[data-test="answer-text"]').map(text => text.text())).toEqual(['one', 'two']);
@@ -584,7 +602,7 @@ describe('which program answers', () => {
     await typeAndSend(page, 'q');
 
     expect(askMock).toHaveBeenCalledWith(
-      { question: 'q', program: 'codex', effort: 'medium' },
+      { question: 'q', program: 'codex', effort: 'medium', model: 'default' },
       expect.any(AbortSignal)
     );
   });
@@ -675,7 +693,10 @@ describe('how hard the program thinks', () => {
     await typeAndSend(page, 'q');
 
     expect(router.currentRoute.value.query.effort).toBe('low');
-    expect(askMock).toHaveBeenCalledWith({ question: 'q', program: 'codex', effort: 'low' }, expect.any(AbortSignal));
+    expect(askMock).toHaveBeenCalledWith(
+      { question: 'q', program: 'codex', effort: 'low', model: 'default' },
+      expect.any(AbortSignal)
+    );
   });
 
   it('opens at the level the address names', async () => {
@@ -689,6 +710,87 @@ describe('how hard the program thinks', () => {
 
     expect(effortSelect(page).props('modelValue')).toBe('medium');
     expect(router.currentRoute.value.query.effort).toBe('medium');
+  });
+});
+
+describe('the model that answers', () => {
+  function modelSelect(page: VueWrapper) {
+    return page.findComponent(ModelPicker).findComponent({ name: 'Select' });
+  }
+
+  function labels(page: VueWrapper): string[] {
+    return (modelSelect(page).props('items') as { label: string }[]).map(item => item.label);
+  }
+
+  it("offers the answering program's models under the question box, with its default chosen and in the address", async () => {
+    const page = await open(CODEX_ONLY);
+
+    expect(page.find('[data-slot="footer"] [data-test="model"]').exists()).toBe(true);
+    expect(labels(page)).toEqual(['Default model', 'GPT-A']);
+    expect(modelSelect(page).props('modelValue')).toBe('default');
+    expect(router.currentRoute.value.query.model).toBe('default');
+  });
+
+  it('names the default in Traditional Chinese on the Chinese page', async () => {
+    const page = await open(CODEX_ONLY, '/?lang=zh-TW');
+
+    expect(labels(page)).toEqual(['預設模型', 'GPT-A']);
+  });
+
+  it('sends a question on the model chosen and keeps the choice in the address', async () => {
+    askMock.mockImplementation(controlledAnswer().events);
+    const page = await open(CODEX_ONLY);
+
+    modelSelect(page).vm.$emit('update:modelValue', 'gpt-a');
+    await flushPromises();
+    await typeAndSend(page, 'q');
+
+    expect(router.currentRoute.value.query.model).toBe('gpt-a');
+    expect(askMock).toHaveBeenCalledWith(
+      { question: 'q', program: 'codex', effort: 'medium', model: 'gpt-a' },
+      expect.any(AbortSignal)
+    );
+  });
+
+  it('lists the other program’s models when the program changes, and falls back to the first it lists', async () => {
+    const page = await open(BOTH, '/?lang=en&program=codex&model=gpt-a');
+    expect(modelSelect(page).props('modelValue')).toBe('gpt-a');
+
+    await router.push({ query: { ...router.currentRoute.value.query, program: 'claude-code' } });
+    await flushPromises();
+
+    expect(labels(page)).toEqual(['Opus', 'Sonnet']);
+    expect(modelSelect(page).props('modelValue')).toBe('opus');
+    expect(router.currentRoute.value.query.model).toBe('opus');
+  });
+
+  it("does not take Codex's default for Claude Code's: an address naming it gets Claude Code's first", async () => {
+    const page = await open(BOTH, '/?lang=en&program=claude-code&model=default');
+
+    expect(modelSelect(page).props('modelValue')).toBe('opus');
+    expect(router.currentRoute.value.query.model).toBe('opus');
+  });
+
+  it('shows no model choice and names no model when the models cannot be read', async () => {
+    getModelsMock.mockRejectedValue(new Error('no models'));
+    askMock.mockImplementation(controlledAnswer().events);
+    const page = await open(CODEX_ONLY);
+
+    expect(page.findComponent(ModelPicker).exists()).toBe(false);
+    await typeAndSend(page, 'q');
+
+    expect(askMock).toHaveBeenCalledWith(
+      { question: 'q', program: 'codex', effort: 'medium', model: undefined },
+      expect.any(AbortSignal)
+    );
+  });
+
+  it('keeps a model the address names until the login states are read', async () => {
+    getProgramsMock.mockReturnValue(new Promise(() => {}));
+    ({ wrapper, router } = await mountView(ChatPage, { path: '/?lang=en&model=gpt-a' }));
+    await flushPromises();
+
+    expect(router.currentRoute.value.query.model).toBe('gpt-a');
   });
 });
 

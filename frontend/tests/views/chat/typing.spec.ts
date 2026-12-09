@@ -14,7 +14,8 @@ vi.mock('@/service/api/strategy', async () => {
 });
 
 vi.mock('@/service/api/programs', () => ({
-  getPrograms: () => getProgramsMock()
+  getPrograms: () => getProgramsMock(),
+  getModels: () => Promise.resolve([])
 }));
 
 const askMock = vi.fn<(input: ChatRequest, signal?: AbortSignal) => AsyncGenerator<ChatEvent, void, undefined>>();

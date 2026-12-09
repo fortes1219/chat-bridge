@@ -40,6 +40,7 @@ from chat_bridge.chat.programs import (
     Program,
     ProgramError,
     Usage,
+    chosen_model,
 )
 from chat_bridge.chat.schemas import (
     ChatContext,
@@ -47,6 +48,8 @@ from chat_bridge.chat.schemas import (
     ChatRecordPublic,
     Language,
     Localized,
+    ModelOption,
+    ProgramModels,
     ProgramState,
     QuestionUsage,
     Source,
@@ -192,6 +195,20 @@ async def program_states() -> list[ProgramState]:
     return [
         ProgramState(
             program=program, state=(await PROGRAMS[program].login_status()).state
+        )
+        for program in PROGRAM_ORDER
+    ]
+
+
+async def program_models() -> list[ProgramModels]:
+    """The models each program offers, its default first, read without starting a model."""
+    return [
+        ProgramModels(
+            program=program,
+            models=[
+                ModelOption(id=choice.id, name=choice.name)
+                for choice in await PROGRAMS[program].models()
+            ],
         )
         for program in PROGRAM_ORDER
     ]
@@ -594,6 +611,7 @@ async def _record(
     error: str | None,
     program: Program | None = None,
     effort: Effort | None = None,
+    model: str | None = None,
     split: SplitOutcome | None = None,
     searches: list[dict[str, Any]] | None = None,
     proposal: dict[str, Any] | None = None,
@@ -606,8 +624,10 @@ async def _record(
         # The program that answered, and how it was started, kept as evidence that the command
         # line held no text from the user or the documents and that its tools were off.
         "program": program,
-        # The level every run of the question was started at; none when no program was asked.
+        # The level every run of the question was started at, and its model; none when no
+        # program was asked.
         "effort": effort,
+        "model": model,
         "command_line": command_line,
         # The parts the program listed and how that run was started, or why it failed; and each
         # search made, with the numbers of the sections it returned.
@@ -643,6 +663,7 @@ async def answer_stream(
     sections: list[FoundSection],
     requested: Program | None = None,
     effort: Effort = DEFAULT_EFFORT,
+    requested_model: str | None = None,
 ) -> AsyncGenerator[ChatDelta, None]:
     """The context first, then the answer in pieces.
 
@@ -650,8 +671,9 @@ async def answer_stream(
     raised after the context, so the sources go out either way. Before the context, the chosen
     program lists the question's parts and the prices to look up; each part is searched while
     the prices are read, so the context carries every source and what was looked up. Every run
-    of the program for the question starts at `effort`, and an answer that ends is followed by
-    the tokens of all of them. Every question is recorded however the answer ends: answered,
+    of the program for the question starts at `effort` on its model, the requested one or the
+    program's default; a model the program does not offer is refused before it runs. An answer
+    that ends is followed by the tokens of all of them. Every question is recorded however the answer ends: answered,
     refused before the model, failed, or cut off because the client stopped reading. Raises
     NoLoginError or a ProgramError after the context when no answer can be had.
     """
@@ -659,6 +681,7 @@ async def answer_stream(
     sent: str | None = None
     command: list[str] = []
     program: Program | None = None
+    model: str | None = None
     refusal: NoLoginError | None = None
     split: SplitOutcome | None = None
     searches: list[dict[str, Any]] | None = None
@@ -693,6 +716,7 @@ async def answer_stream(
             error=error,
             program=program,
             effort=None if program is None else effort,
+            model=model,
             split=split,
             searches=searches,
             proposal=proposal,
@@ -716,12 +740,18 @@ async def answer_stream(
             except NoLoginError as error:
                 refusal = error
         if program is not None:
+            model = (
+                PROGRAMS[program].DEFAULT_MODEL
+                if requested_model is None
+                else chosen_model(requested_model, await PROGRAMS[program].models())
+            )
             split = await split_question(
                 PROGRAMS[program],
                 question,
                 holding_lines(current),
                 series=series_lines(listed),
                 effort=effort,
+                model=model,
             )
             checked = check(split.prices, date.today(), listed, holding_names(current))
             # A failed split has no parts and no lookups, so the question's own sections go on
@@ -780,6 +810,7 @@ async def answer_stream(
                 sent,
                 on_start=command.extend,
                 effort=effort,
+                model=model,
                 on_usage=answered.append,
             )
             pieces.append(revised.answer)
@@ -805,6 +836,7 @@ async def answer_stream(
             sent,
             on_start=command.extend,
             effort=effort,
+            model=model,
             on_usage=answered.append,
         ):
             pieces.append(piece)

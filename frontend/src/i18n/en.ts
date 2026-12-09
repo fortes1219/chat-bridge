@@ -24,7 +24,11 @@ export default {
     unknown: 'Its state could not be read. Check again.'
   },
   page: {
-    language: 'Page language'
+    language: 'Page language',
+    outdatedTitle: 'This page is out of date',
+    outdated:
+      'chat-bridge was updated while this page was open. Reload it to use the new version; the conversation on this page will be cleared.',
+    reload: 'Reload'
   },
   chat: {
     placeholder: 'Ask about the documents in the knowledge base…',
@@ -35,6 +39,8 @@ export default {
       default: 'Default',
       precise: 'Precise'
     },
+    modelLabel: 'The model that answers',
+    modelDefault: 'Default model',
     samplesTitle: 'Try one of these',
     sources: 'Sources',
     noDate: 'No date',

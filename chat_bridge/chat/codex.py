@@ -25,6 +25,7 @@ import sys
 import tempfile
 from asyncio.subprocess import Process
 from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ from chat_bridge.chat.programs import (
     Effort,
     Login,
     LoginStatus,
+    ModelChoice,
     ProgramError,
     Usage,
     UsageCallback,
@@ -83,6 +85,14 @@ LOGGED_IN_EXIT_CODE = 0
 NOT_LOGGED_IN_LINE = "Not logged in"
 # Reading the login calls no model; a status slower than this means Codex is stuck.
 LOGIN_STATUS_TIMEOUT_SECONDS = 15
+# Codex's model catalog as JSON ("Render the raw model catalog as JSON"); it calls no model.
+CATALOG_ARGS = ("debug", "models")
+# The catalog marks the models Codex's own picker shows with this visibility.
+LISTED = "list"
+# Without `-m`, Codex runs its catalog's default: `--ignore-user-config` keeps the user's own
+# `model` setting out. This id stands for that run.
+DEFAULT_MODEL = "default"
+DEFAULT_CHOICE = ModelChoice(DEFAULT_MODEL, "Default")
 # The same limit as Claude Code's answers: long enough for a slow answer, short enough that a
 # stuck run cannot hold the request forever.
 ANSWER_TIMEOUT_SECONDS = 600
@@ -154,8 +164,68 @@ def effort_args(effort: Effort | None) -> tuple[str, ...]:
     return () if effort is None else ("-c", f"model_reasoning_effort='{effort.value}'")
 
 
+def model_args(model: str | None) -> tuple[str, ...]:
+    """`exec`'s model option; the default model adds nothing."""
+    return () if model in (None, DEFAULT_MODEL) else ("-m", str(model))
+
+
+def listed_models(catalog: object) -> list[ModelChoice]:
+    """The default, then the catalog's models that Codex's own picker shows, in its order. The
+    catalog is an object whose `models` holds the entries; an entry without a slug and a name is
+    skipped."""
+    found = catalog.get("models") if isinstance(catalog, dict) else None
+    entries = found if isinstance(found, list) else []
+    shown = [
+        entry
+        for entry in entries
+        if isinstance(entry, dict)
+        and entry.get("visibility") == LISTED
+        and isinstance(entry.get("slug"), str)
+        and isinstance(entry.get("display_name"), str)
+    ]
+    shown.sort(key=lambda entry: entry.get("priority") or 0)
+    return [
+        DEFAULT_CHOICE,
+        *(ModelChoice(entry["slug"], entry["display_name"]) for entry in shown),
+    ]
+
+
+# The catalog's models once read, for the rest of the process; empty until then.
+_catalog: list[ModelChoice] = []
+
+
+async def models() -> list[ModelChoice]:
+    """The models Codex offers, read from its catalog once per process. Never raises: a catalog
+    that cannot be read leaves the default alone, and is read again next time."""
+    if _catalog:
+        return list(_catalog)
+    try:
+        process = await _start([find_executable(), *CATALOG_ARGS], with_input=False)
+    except (CodexError, OSError):
+        return [DEFAULT_CHOICE]
+    try:
+        stdout, _ = await asyncio.wait_for(
+            process.communicate(), LOGIN_STATUS_TIMEOUT_SECONDS
+        )
+    except TimeoutError:
+        with suppress(CodexError):
+            await _stop(process)
+        return [DEFAULT_CHOICE]
+    try:
+        found = listed_models(json.loads(stdout)) if process.returncode == 0 else []
+    except ValueError:
+        found = []
+    if len(found) < 2:
+        return [DEFAULT_CHOICE]
+    _catalog[:] = found
+    return list(found)
+
+
 def command_line(
-    executable: str, folder: str, effort: Effort | None = None
+    executable: str,
+    folder: str,
+    effort: Effort | None = None,
+    model: str | None = None,
 ) -> list[str]:
     """How Codex is started for one answer, working in `folder`."""
     return [
@@ -163,6 +233,7 @@ def command_line(
         *GLOBAL_ARGS,
         *effort_args(effort),
         *EXEC_ARGS,
+        *model_args(model),
         "--cd",
         folder,
         STDIN_PROMPT,
@@ -307,6 +378,7 @@ def shaped_command_line(
     schema_file: str,
     global_args: Sequence[str] = GLOBAL_ARGS,
     effort: Effort | None = None,
+    model: str | None = None,
 ) -> list[str]:
     """How Codex is started for a reply in the shape the schema file gives, working in `folder`."""
     return [
@@ -314,6 +386,7 @@ def shaped_command_line(
         *global_args,
         *effort_args(effort),
         *EXEC_ARGS,
+        *model_args(model),
         "--output-schema",
         schema_file,
         "--cd",
@@ -329,12 +402,20 @@ async def reply_in_shape(
     *,
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> dict[str, Any]:
     """Run Codex once, with no tools, for a reply in the given JSON shape, and return it.
     Raises CodexError when the run fails or its final message is not a JSON object."""
     return await _reply_in_shape(
-        system_prompt, input_text, schema, GLOBAL_ARGS, on_start, effort, on_usage
+        system_prompt,
+        input_text,
+        schema,
+        GLOBAL_ARGS,
+        on_start,
+        effort,
+        model,
+        on_usage,
     )
 
 
@@ -361,6 +442,7 @@ async def _reply_in_shape(
     global_args: Sequence[str],
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> dict[str, Any]:
     """The schema goes in a file of its own folder, so the working folder stays empty and the
@@ -372,7 +454,7 @@ async def _reply_in_shape(
         schema_file = Path(schema_folder) / "schema.json"
         schema_file.write_text(json.dumps(schema), encoding="utf-8")
         args = shaped_command_line(
-            find_executable(), folder, str(schema_file), global_args, effort
+            find_executable(), folder, str(schema_file), global_args, effort, model
         )
         on_start(args)
         process = await _start(args, with_input=True)
@@ -402,6 +484,7 @@ async def stream_answer(
     *,
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> AsyncIterator[str]:
     """Yield the answer once Codex has written it.
@@ -411,7 +494,7 @@ async def stream_answer(
     limit.
     """
     with tempfile.TemporaryDirectory(prefix="chat-bridge-codex-") as folder:
-        args = command_line(find_executable(), folder, effort)
+        args = command_line(find_executable(), folder, effort, model)
         on_start(args)
         process = await _start(args, with_input=True)
         try:

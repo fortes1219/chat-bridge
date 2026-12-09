@@ -4,13 +4,27 @@ import { useI18n } from 'vue-i18n';
 import type { MessageSchema } from '@/i18n';
 import { MAX_QUESTION_LENGTH } from '@/service/schema/chat';
 import type { Effort } from '@/service/api/chat';
+import type { ModelOption } from '@/service/api/programs';
 import type { AskStatus, Exchange } from '../composables/useAsk';
 import AnswerContent from './AnswerContent.vue';
 import EffortPicker from './EffortPicker.vue';
+import ModelPicker from './ModelPicker.vue';
 import SampleQuestions from './SampleQuestions.vue';
 
-const props = defineProps<{ exchanges: Exchange[]; status: AskStatus; effort: Effort }>();
-const emit = defineEmits<{ ask: [question: string]; stop: []; openStrategy: []; chooseEffort: [effort: Effort] }>();
+const props = defineProps<{
+  exchanges: Exchange[];
+  status: AskStatus;
+  effort: Effort;
+  models: readonly ModelOption[];
+  model: string | undefined;
+}>();
+const emit = defineEmits<{
+  ask: [question: string];
+  stop: [];
+  openStrategy: [];
+  chooseEffort: [effort: Effort];
+  chooseModel: [model: string];
+}>();
 
 const { t } = useI18n<{ message: MessageSchema }>();
 const input = ref('');
@@ -114,9 +128,16 @@ function onSubmit(): void {
           @keydown.enter.exact="explainIfEmpty"
         >
           <UChatPromptSubmit data-test="send-or-stop" :status="status" @click="explainIfEmpty" @stop="emit('stop')" />
-          <!-- The level the next question is answered at, under the box as Nuxt UI's chat template
-               puts its model choice. -->
+          <!-- The model and the level the next question is answered at, under the box as Nuxt UI's
+               chat template puts its model choice. Until the models are read there is no list to
+               choose from, and a question goes on the program's default. -->
           <template #footer>
+            <ModelPicker
+              v-if="model !== undefined"
+              :models="models"
+              :model="model"
+              @choose="emit('chooseModel', $event)"
+            />
             <EffortPicker :effort="effort" @choose="emit('chooseEffort', $event)" />
           </template>
         </UChatPrompt>

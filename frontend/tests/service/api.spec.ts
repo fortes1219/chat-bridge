@@ -7,7 +7,7 @@ vi.mock('@/service/request', () => ({
 }));
 
 import { contract } from '@/service/contract';
-import { getPrograms } from '@/service/api/programs';
+import { getModels, getPrograms } from '@/service/api/programs';
 import { ask, type ChatEvent } from '@/service/api/chat';
 import { isCancellation } from '@/service/error';
 
@@ -52,6 +52,22 @@ describe('getPrograms', () => {
     const controller = new AbortController();
     await getPrograms(controller.signal);
     expect(requestMock).toHaveBeenCalledWith(expect.objectContaining({ signal: controller.signal }));
+  });
+});
+
+describe('getModels', () => {
+  it('calls the contract’s method and path and returns the checked lists', async () => {
+    const listed = [
+      { program: 'claude-code', models: [{ id: 'opus', name: 'Opus' }] },
+      { program: 'codex', models: [{ id: 'default', name: 'Default' }] }
+    ];
+    requestMock.mockResolvedValue(listed);
+
+    const result = await getModels();
+
+    const { method, path } = contract.programs.getModels['~orpc'].route;
+    expect(requestMock).toHaveBeenCalledWith(expect.objectContaining({ url: path, method }));
+    expect(result).toEqual(listed);
   });
 });
 

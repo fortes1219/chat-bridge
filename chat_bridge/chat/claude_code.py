@@ -28,11 +28,26 @@ from chat_bridge.chat.programs import (
     Effort,
     Login,
     LoginStatus,
+    ModelChoice,
     ProgramError,
     Usage,
     UsageCallback,
     end_process_tree,
     token_count,
+)
+
+# A question that names no model runs on Opus, the runtime default the model configuration page
+# gives for Pro, Max, Ultra, Team and Enterprise accounts, named so nothing else picks it. The
+# page's `default` alias is not offered: on an account whose own setting was Fable, a run with
+# `--model default` still ran Fable and failed for want of usage credits.
+DEFAULT_MODEL = "opus"
+# The aliases the same page lists for `--model`. `best` is `opus` again, `opusplan` differs only in
+# plan mode, and the 1M-context variants bill to credits on some plans, so they are left out.
+MODELS = (
+    ModelChoice(DEFAULT_MODEL, "Opus"),
+    ModelChoice("sonnet", "Sonnet"),
+    ModelChoice("haiku", "Haiku"),
+    ModelChoice("fable", "Fable"),
 )
 
 # Nothing from the user's own Claude Code setup (settings, hooks, MCP servers), no built-in
@@ -87,10 +102,12 @@ OUTPUT_COUNT = "outputTokens"
 
 
 __all__ = [
+    "DEFAULT_MODEL",
     "ClaudeCodeError",
     "Login",
     "LoginStatus",
     "login_status",
+    "models",
     "reply_in_shape",
     "stream_answer",
     "web_reply_in_shape",
@@ -110,6 +127,18 @@ def child_env() -> dict[str, str]:
 def effort_args(effort: Effort | None) -> tuple[str, ...]:
     """The level a run is started at; none leaves the model's own default."""
     return () if effort is None else ("--effort", effort.value)
+
+
+def model_args(model: str | None) -> tuple[str, ...]:
+    """The model a run is started on. A chat question always names one, `DEFAULT_MODEL` when the
+    user chose none: without `--model`, Claude Code takes the model the user set for their own
+    Claude Code, which may bill to usage credits. None, as `collect` and `truth` run, adds
+    nothing."""
+    return () if model is None else ("--model", model)
+
+
+async def models() -> list[ModelChoice]:
+    return list(MODELS)
 
 
 def find_executable() -> str:
@@ -266,6 +295,7 @@ def shaped_command_line(
     prompt_file: str,
     tool_args: Sequence[str],
     effort: Effort | None = None,
+    model: str | None = None,
 ) -> list[str]:
     """How Claude Code is started for a reply in the given shape, with the given tools."""
     return [
@@ -274,6 +304,7 @@ def shaped_command_line(
         *SETUP_ARGS,
         *tool_args,
         *SESSION_ARGS,
+        *model_args(model),
         *effort_args(effort),
         *SHAPED_ARGS,
         json.dumps(schema, separators=(",", ":")),
@@ -289,12 +320,13 @@ async def reply_in_shape(
     *,
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> dict[str, Any]:
     """Run Claude Code once, with no tools, for a reply in the given JSON shape, and return it.
     Raises ClaudeCodeError when the run fails or ends without a reply in that shape."""
     return await _reply_in_shape(
-        system_prompt, input_text, schema, NO_TOOLS, on_start, effort, on_usage
+        system_prompt, input_text, schema, NO_TOOLS, on_start, effort, model, on_usage
     )
 
 
@@ -320,6 +352,7 @@ async def _reply_in_shape(
     tool_args: Sequence[str],
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> dict[str, Any]:
     """The schema is fixed text, so it may be on the command line; the input goes on standard
@@ -328,7 +361,7 @@ async def _reply_in_shape(
         prompt_file = Path(folder) / "system_prompt.md"
         prompt_file.write_text(system_prompt, encoding="utf-8")
         args = shaped_command_line(
-            find_executable(), schema, str(prompt_file), tool_args, effort
+            find_executable(), schema, str(prompt_file), tool_args, effort, model
         )
         on_start(args)
         process = await _start(args, with_input=True)
@@ -374,6 +407,7 @@ async def stream_answer(
     *,
     on_start: Callable[[list[str]], None],
     effort: Effort | None = None,
+    model: str | None = None,
     on_usage: UsageCallback | None = None,
 ) -> AsyncIterator[str]:
     """Yield the answer's text pieces as Claude Code writes them.
@@ -390,6 +424,7 @@ async def stream_answer(
             find_executable(),
             "-p",
             *ISOLATION_ARGS,
+            *model_args(model),
             *effort_args(effort),
             *STREAM_ARGS,
             "--system-prompt-file",

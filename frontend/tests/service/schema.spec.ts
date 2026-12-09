@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ErrorBodySchema } from '@/service/schema/common';
-import { ProgramStateSchema } from '@/service/schema/program';
+import { ProgramModelsSchema, ProgramStateSchema } from '@/service/schema/program';
 import { ChatEventSchema, ChatRequestSchema, StreamErrorSchema } from '@/service/schema/chat';
 import { CONTEXT_EVENT, completedEvent, textEvent } from '../helpers/sse';
 
@@ -23,10 +23,27 @@ describe('ProgramStateSchema', () => {
   });
 });
 
+describe('ProgramModelsSchema', () => {
+  it('accepts a program’s models, its default first', () => {
+    const listed = { program: 'codex', models: [{ id: 'default', name: 'Default' }] };
+    expect(ProgramModelsSchema.parse(listed)).toEqual(listed);
+  });
+
+  it('refuses a model id out of shape and a program the contract does not have', () => {
+    expect(() => ProgramModelsSchema.parse({ program: 'codex', models: [{ id: 'a b', name: 'A' }] })).toThrow();
+    expect(() => ProgramModelsSchema.parse({ program: 'gemini', models: [] })).toThrow();
+  });
+});
+
 describe('ChatRequestSchema', () => {
   it('accepts a question with or without a program', () => {
     expect(ChatRequestSchema.parse({ question: 'q' })).toEqual({ question: 'q' });
     expect(ChatRequestSchema.parse({ question: 'q', program: 'codex' })).toEqual({ question: 'q', program: 'codex' });
+  });
+
+  it('accepts a model id and refuses one out of shape', () => {
+    expect(ChatRequestSchema.parse({ question: 'q', model: 'gpt-6.2-sol' }).model).toBe('gpt-6.2-sol');
+    expect(() => ChatRequestSchema.parse({ question: 'q', model: '-m' })).toThrow();
   });
 
   it('refuses an empty question and one longer than the service takes', () => {

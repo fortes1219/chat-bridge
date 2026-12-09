@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": "1",
+      "title": "a model picker next to the effort picker, used for every run of a question; a page opened before an update keeps working or is told to reload",
+      "files": [
+        "chat_bridge/web.py",
+        "tests/web/",
+        "frontend/src/queries/",
+        "chat_bridge/chat/programs.py",
+        "chat_bridge/chat/claude_code.py",
+        "chat_bridge/chat/codex.py",
+        "chat_bridge/chat/schemas.py",
+        "chat_bridge/chat/router.py",
+        "chat_bridge/chat/service.py",
+        "chat_bridge/chat/split.py",
+        "chat_bridge/strategy/revision.py",
+        "tests/chat/",
+        "tests/strategy/",
+        "frontend/src/service/",
+        "frontend/src/views/chat/",
+        "frontend/src/i18n/",
+        "frontend/tests/",
+        "specs/025-answer-model/spec.md",
+        "specs/025-answer-model/plan.md",
+        "specs/025-answer-model/research.md",
+        "specs/025-answer-model/tasks.md"
+      ],
+      "checks": [
+        { "run": "uv run --no-sync pytest -q", "expect": { "exit": 0, "contains": " passed" } },
+        { "run": "uv run --no-sync ruff check .", "expect": { "exit": 0, "contains": "All checks passed!" } },
+        { "run": "uv run --no-sync ruff format --check . --exclude .specify", "expect": { "exit": 0, "contains": "already formatted" } },
+        { "run": "uv run --no-sync mypy chat_bridge", "expect": { "exit": 0, "contains": "Success: no issues found" } }
+      ]
+    }
+  ]
+}

@@ -61,13 +61,14 @@ export interface UseAskOptions {
 }
 
 /**
- * Asking and stopping. Each question is one exchange kept for the visit, sent with the program and
- * the level chosen when it is sent; the answer grows as its pieces arrive. Leaving the page stops an
- * answer that is still being written.
+ * Asking and stopping. Each question is one exchange kept for the visit, sent with the program, the
+ * level and the model chosen when it is sent; the answer grows as its pieces arrive. Leaving the page
+ * stops an answer that is still being written.
  */
 export function useAsk(
   program: Ref<Program | null>,
   effort: Ref<Effort>,
+  model: Ref<string | undefined>,
   { onLoggedOut, onProposal }: UseAskOptions
 ): UseAsk {
   const mutation = useAskMutation();
@@ -96,7 +97,7 @@ export function useAsk(
     controller = new AbortController();
     try {
       await mutation.mutateAsync({
-        input: { question, program: program.value ?? undefined, effort: effort.value },
+        input: { question, program: program.value ?? undefined, effort: effort.value, model: model.value },
         signal: controller.signal,
         onEvent: event => {
           applyEvent(exchange, event);

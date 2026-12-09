@@ -25,7 +25,10 @@ const zhTW: typeof en = {
     unknown: '讀不到它的狀態，請再偵測一次。'
   },
   page: {
-    language: '頁面語言'
+    language: '頁面語言',
+    outdatedTitle: '這個頁面是舊版',
+    outdated: '這個頁面開著的時候，chat-bridge 已經更新。重新載入就會換成新版；這一頁上的對話會清掉。',
+    reload: '重新載入'
   },
   chat: {
     placeholder: '問問知識庫裡的文件……',
@@ -36,6 +39,8 @@ const zhTW: typeof en = {
       default: '預設',
       precise: '精準'
     },
+    modelLabel: '回答的模型',
+    modelDefault: '預設模型',
     samplesTitle: '可以從這幾題開始',
     sources: '出處',
     noDate: '無日期',

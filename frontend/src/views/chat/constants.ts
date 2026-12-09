@@ -36,6 +36,9 @@ export const EFFORT_ORDER: readonly Effort[] = ['low', 'medium', 'high'];
 /** The level chosen until the person picks another: the service's own when none is sent. */
 export const DEFAULT_EFFORT: Effort = 'medium';
 
+/** Codex's run without a named model, its own default; the page names it in its language. */
+export const DEFAULT_MODEL = 'default';
+
 /** The message key of each level's label. */
 export const EFFORT_KEYS: Record<Effort, keyof MessageSchema['chat']['effort']> = {
   low: 'fast',

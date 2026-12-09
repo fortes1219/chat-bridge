@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProgramSchema } from '@/service/schema/program';
+import { MODEL_ID_PATTERN, ProgramSchema } from '@/service/schema/program';
 import { ErrorDetailSchema, LocalizedSchema } from '@/service/schema/common';
 import { SourceSchema } from '@/service/schema/source';
 import { PriceLookupsSchema } from '@/service/schema/prices';
@@ -15,13 +15,14 @@ export const EffortSchema = z.enum(['low', 'medium', 'high']);
 
 /**
  * `POST /chat/stream` body. Without a program, the service picks the first one logged in; without
- * a level, it answers at `medium`.
+ * a level, it answers at `medium`; without a model, on the program's default.
  */
 export const ChatRequestSchema = z
   .object({
     question: z.string().min(1).max(MAX_QUESTION_LENGTH),
     program: ProgramSchema.optional(),
-    effort: EffortSchema.optional()
+    effort: EffortSchema.optional(),
+    model: z.string().regex(MODEL_ID_PATTERN).optional()
   })
   .strict();
 

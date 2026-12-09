@@ -15,6 +15,7 @@ from chat_bridge.chat.schemas import (
     ChatRequest,
     ErrorCode,
     ErrorDetail,
+    ProgramModels,
     ProgramState,
     SampleQuestions,
 )
@@ -105,7 +106,7 @@ async def _events(
     request: ChatRequest, sections: list[service.FoundSection], shutdown: anyio.Event
 ) -> AsyncIterator[JSONServerSentEvent]:
     answer = service.answer_stream(
-        request.question, sections, request.program, request.effort
+        request.question, sections, request.program, request.effort, request.model
     )
     try:
         while True:
@@ -155,6 +156,13 @@ async def chat_programs() -> list[ProgramState]:
     """Whether Claude Code and Codex are each installed and logged in, read without starting
     a model."""
     return await service.program_states()
+
+
+@router.get("/models")
+async def chat_models() -> list[ProgramModels]:
+    """The models Claude Code and Codex each offer, the default first, read without starting a
+    model."""
+    return await service.program_models()
 
 
 @router.get("/samples")

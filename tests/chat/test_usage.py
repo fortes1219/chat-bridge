@@ -197,6 +197,7 @@ def _answering(
         *,
         series: object = None,
         effort: object = None,
+        model: object = None,
     ) -> SplitOutcome:
         return split
 
@@ -206,6 +207,7 @@ def _answering(
         *,
         on_start: Any,
         effort: object = None,
+        model: object = None,
         on_usage: Any = None,
     ) -> AsyncIterator[str]:
         on_start(["claude"])

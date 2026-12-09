@@ -1,4 +1,5 @@
 import { chatContract } from '@/service/contract/chat';
+import { pageContract } from '@/service/contract/page';
 import { programsContract } from '@/service/contract/programs';
 import { samplesContract } from '@/service/contract/samples';
 import { strategyContract } from '@/service/contract/strategy';
@@ -8,5 +9,6 @@ export const contract = {
   programs: programsContract,
   samples: samplesContract,
   chat: chatContract,
-  strategy: strategyContract
+  strategy: strategyContract,
+  page: pageContract
 };
