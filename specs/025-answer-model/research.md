@@ -92,3 +92,14 @@ Runs (2026-12-09, headless Edge, stand-in programs, a scratch database, port 801
 - SC-004: this page served as build A; the service restarted serving build B on the same port.
   The notice showed 1.9 seconds after the restart, the chat stayed usable, Reload opened the page
   without the notice, and a question was answered on `opus`.
+
+### Real runs (SC-002)
+
+The maintainer asked from the page on 2026-12-09, with the effort at Default; the chat records
+show:
+
+- Record 70, Claude Code, no model chosen: the split and the answer were both started with
+  `--model opus`; 1,992 characters, no error. Before this feature the same setup failed on
+  Fable (records 65 to 67, no `--model`; record 69, `--model default`).
+- Record 71, Codex, GPT-6.2-Sol chosen: the split and the answer were both started with
+  `-m gpt-6.2-sol` after `exec`; 622 characters, no error.

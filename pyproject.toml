@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11.5"
 dependencies = [
     "asyncpg>=0.32.0",
+    "bm25s==0.3.17",
     "fastapi[standard]>=0.163.2",
     "feedparser==6.0.14",
     "jieba>=0.42.1",
@@ -77,7 +78,7 @@ plugins = ["pydantic.mypy"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["feedparser", "jieba", "jieba.*", "pandas", "psutil", "socketio", "yaml", "yfinance"]
+module = ["bm25s", "feedparser", "jieba", "jieba.*", "pandas", "psutil", "socketio", "yaml", "yfinance"]
 ignore_missing_imports = true
 
 [tool.ruff]

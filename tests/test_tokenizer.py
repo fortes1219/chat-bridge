@@ -1,4 +1,4 @@
-"""How a question becomes keyword clauses, and how the dictionary download is checked."""
+"""How a question becomes the words it is searched by, and how the dictionary download is checked."""
 
 import urllib.request
 from pathlib import Path
@@ -14,8 +14,10 @@ from chat_bridge.tokenizer import (
     SearchTokenizer,
     build_tokenizer,
     ensure_dictionary,
-    query_clauses,
+    index_words,
+    query_terms,
 )
+from tests.utils import TRUTH_DIR
 
 # Keyword names from the sample data that the questions below use.
 KEYWORD_NAMES = ("AI", "台積電", "法說會", "費半")
@@ -31,50 +33,80 @@ def tokenizer(synonyms: Synonyms) -> SearchTokenizer:
     return build_tokenizer([*KEYWORD_NAMES, *synonyms.names()])
 
 
-def lowered(clauses: list[str]) -> set[str]:
-    return {clause.lower() for clause in clauses}
-
-
-# ---------------------------------------------------------------- Query clauses
+# ---------------------------------------------------------------- Query terms
 
 
 def test_english_user_word_matches_only_a_whole_word(
     tokenizer: SearchTokenizer,
 ) -> None:
-    assert "ai" not in lowered(query_clauses(tokenizer, "Did the Fed raise rates?"))
-    assert "ai" in lowered(query_clauses(tokenizer, "Is AI spending a bubble?"))
+    assert "ai" not in query_terms(tokenizer, "Did the Fed raise rates?")
+    assert "ai" in query_terms(tokenizer, "Is AI spending a bubble?")
 
 
 def test_english_stop_words_are_dropped(tokenizer: SearchTokenizer) -> None:
-    clauses = lowered(query_clauses(tokenizer, "Who won the Super Bowl?"))
+    terms = set(query_terms(tokenizer, "Who won the Super Bowl?"))
 
-    assert clauses.isdisjoint({"who", "the"})
-    assert {"won", "super", "bowl"} <= clauses
+    assert terms.isdisjoint({"who", "the"})
+    assert {"won", "super", "bowl"} <= terms
 
 
-def test_question_words_come_before_their_synonyms(
+def test_a_word_no_file_has_still_brings_its_parts(
+    tokenizer: SearchTokenizer,
+) -> None:
+    # No sample file has the word for rate policy; its two parts, rate and policy, are in many.
+    terms = query_terms(tokenizer, "近期有哪些利率政策事件")
+
+    assert {"利率", "政策", "利率政策"} <= set(terms)
+
+
+def test_the_question_cut_finds_the_words_the_index_holds(
+    tokenizer: SearchTokenizer,
+) -> None:
+    stored = set(index_words(tokenizer, "央行調整利率政策，台積電法說會說了什麼"))
+
+    assert {"利率", "政策", "台積電", "法說會"} <= stored
+    assert {"利率", "政策", "台積電", "法說會"} <= set(
+        query_terms(tokenizer, "台積電法說會與利率政策")
+    )
+
+
+def test_question_words_come_before_their_synonyms_each_once(
     tokenizer: SearchTokenizer, synonyms: Synonyms
 ) -> None:
     question = "費半"
-    clauses = query_clauses(tokenizer, question, synonyms.expand(question))
+    terms = query_terms(tokenizer, question, synonyms.expand(question))
 
-    assert clauses[0] == "費半"
-    assert {"費城半導體指數", "SOX"} <= set(clauses)
+    assert terms[0] == "費半"
+    assert {"費城半導體指數", "sox"} <= set(terms)
+    assert len(terms) == len(set(terms))
 
 
-def test_a_run_of_single_han_characters_becomes_one_clause(
+def test_a_question_without_searchable_words_has_no_terms(
     tokenizer: SearchTokenizer,
 ) -> None:
-    clauses = query_clauses(tokenizer, "台積電法說會說了什麼")
+    assert query_terms(tokenizer, "？？ !!") == []
+    # Single characters, which nearly every file has, are not searched by.
+    assert query_terms(tokenizer, "是誰做") == []
 
-    assert clauses[:2] == ["台積電", "法說會"]
-    assert "說 了" in clauses
+
+@pytest.fixture(scope="module")
+def sample_words(tokenizer: SearchTokenizer) -> set[str]:
+    """Every word of the sample files, front matter and tables included: more than is stored."""
+    return {
+        word
+        for path in sorted(TRUTH_DIR.glob("*.md"))
+        for word in index_words(tokenizer, path.read_text(encoding="utf-8"))
+    }
 
 
-def test_a_question_without_searchable_words_has_no_clauses(
-    tokenizer: SearchTokenizer,
+@pytest.mark.parametrize("question", ["世界盃冠軍是誰", "起司蛋糕怎麼做"])
+def test_a_question_the_data_does_not_cover_has_no_word_of_it(
+    tokenizer: SearchTokenizer, sample_words: set[str], question: str
 ) -> None:
-    assert query_clauses(tokenizer, "？？ !!") == []
+    terms = query_terms(tokenizer, question)
+
+    assert terms
+    assert sample_words.isdisjoint(terms)
 
 
 # ------------------------------------------------------------ Dictionary download

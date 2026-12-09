@@ -1,0 +1,85 @@
+{
+  "items": [
+    {
+      "id": "3",
+      "title": "keyword side: search-mode cut, BM25L, one order for ties",
+      "files": [
+        "chat_bridge/tokenizer.py",
+        "chat_bridge/search/",
+        "pyproject.toml",
+        "uv.lock",
+        "tests/test_tokenizer.py",
+        "tests/search/",
+        "README.md",
+        "README_tzh.md",
+        "specs/024-search-labels-and-bm25/spec.md",
+        "specs/024-search-labels-and-bm25/plan.md",
+        "specs/024-search-labels-and-bm25/research.md",
+        "specs/024-search-labels-and-bm25/tasks.md"
+      ],
+      "checks": [
+        { "run": "uv run --no-sync pytest -q", "expect": { "exit": 0, "contains": " passed" } },
+        { "run": "uv run --no-sync ruff check .", "expect": { "exit": 0, "contains": "All checks passed!" } },
+        { "run": "uv run --no-sync ruff format --check . --exclude .specify", "expect": { "exit": 0, "contains": "already formatted" } },
+        { "run": "uv run --no-sync mypy chat_bridge", "expect": { "exit": 0, "contains": "Success: no issues found" } },
+        { "run": "uv lock --check", "expect": { "exit": 0, "contains": "Resolved" } },
+        {
+          "run": "docker compose -f compose.test.yml run --rm -T slow-tests -k \"yield or multi_part or as_of or dated_events or keyword\"",
+          "expect": { "exit": 0, "contains": " passed" }
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "title": "labels kept, asked for per part, and each part's whole pool up to a budget",
+      "files": [
+        "chat_bridge/ingest/",
+        "chat_bridge/search/",
+        "chat_bridge/chat/split.py",
+        "chat_bridge/chat/split_prompt.md",
+        "chat_bridge/chat/service.py",
+        "chat_bridge/chat/answer_prompt.md",
+        "tests/ingest/",
+        "tests/chat/",
+        "tests/search/",
+        "tests/data/search_gold.json",
+        "tests/data/multi_part_question.json",
+        "README.md",
+        "README_tzh.md",
+        "specs/024-search-labels-and-bm25/spec.md",
+        "specs/024-search-labels-and-bm25/plan.md",
+        "specs/024-search-labels-and-bm25/research.md",
+        "specs/024-search-labels-and-bm25/tasks.md"
+      ],
+      "checks": [
+        { "run": "uv run --no-sync pytest -q", "expect": { "exit": 0, "contains": " passed" } },
+        { "run": "uv run --no-sync ruff check .", "expect": { "exit": 0, "contains": "All checks passed!" } },
+        { "run": "uv run --no-sync ruff format --check . --exclude .specify", "expect": { "exit": 0, "contains": "already formatted" } },
+        { "run": "uv run --no-sync mypy chat_bridge", "expect": { "exit": 0, "contains": "Success: no issues found" } },
+        {
+          "run": "docker compose -f compose.test.yml run --rm -T slow-tests -k \"gold or multi_part or yield or ingest\"",
+          "expect": { "exit": 0, "contains": " passed" }
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "title": "delivery: the news to 12-04 back, the two tests, the whole slow suite",
+      "files": [
+        "data/truth/",
+        "tests/data/number_conversions.md",
+        "tests/data/search_yield.yaml",
+        "tests/search/test_multi_part_question.py",
+        "tests/search/test_yield.py",
+        "specs/024-search-labels-and-bm25/spec.md",
+        "specs/024-search-labels-and-bm25/plan.md",
+        "specs/024-search-labels-and-bm25/research.md",
+        "specs/024-search-labels-and-bm25/tasks.md"
+      ],
+      "checks": [
+        { "run": "uv run --no-sync pytest -q", "expect": { "exit": 0, "contains": " passed" } },
+        { "run": "docker compose -f compose.test.yml run --rm -T slow-tests", "expect": { "exit": 0, "contains": " passed" } }
+      ]
+    }
+  ]
+}

@@ -7,4 +7,4 @@ The feature is one commit.
 - [x] T003 Checks: ruff, ruff format, mypy, the fast suite; the page's lint, format, type check and tests; line endings. The page is not built in the project: a running service serves the built page.
 - [x] T005 A page left open while the service is updated (FR-007, FR-008): the login states keep their shape, the models at `GET /chat/models`; `GET /page/build`, the page's HTML not cached, the out-of-date notice; with tests.
 - [x] T006 In headless Edge with stand-in programs (SC-003, SC-004): the last commit's page against this service; this page across a restart serving another build.
-- [ ] T004 One real run per program (SC-002), the maintainer's approval first with the count of model calls.
+- [x] T004 One real run per program (SC-002), the maintainer's approval first with the count of model calls. The maintainer asked both from the page; the records are in research, "Real runs".

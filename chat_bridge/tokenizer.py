@@ -1,8 +1,9 @@
 """jieba tokenization shared by indexing and searching.
 
-This follows MaxKB: jieba splits the text in Python, the words are joined with spaces,
-and PostgreSQL stores them as a tsvector with the `simple` configuration. Indexing and
-searching use the same tokenizer, including the same user words.
+The index side follows MaxKB: jieba's full mode splits the text in Python and the words are
+joined with spaces. A question is cut with jieba's search-engine mode, so a long word also
+yields the shorter words the index holds. Indexing and searching use the same tokenizer,
+including the same user words.
 """
 
 import functools
@@ -30,16 +31,10 @@ DICTIONARY_SIZE = 8_583_143
 DICTIONARY_BLOB_SHA1 = "8e3b88ebbc8c42af1f3157f54b7d001c243d672d"
 DOWNLOAD_TIMEOUT_SECONDS = 120
 
-# Query limits taken from MaxKB's to_query.
-QUERY_MAX_TERMS = 10
-QUERY_MAX_KEYWORDS = 20
-QUERY_MAX_SINGLE_RUN = 8
-
-# MaxKB drops English stop words from a query, with jieba's 32-word list. This is
-# PostgreSQL's English stop-word list instead, the one its english text-search configuration
-# uses (src/backend/snowball/stopwords/english.stop, from the Snowball project, unchanged
-# since PostgreSQL commit 3f11971). It holds jieba's words except "one", and also question
-# words such as "who", "what" and "did", which jieba's list lets through.
+# English stop words are dropped from a question. This is PostgreSQL's English stop-word list,
+# the one its english text-search configuration uses (src/backend/snowball/stopwords/
+# english.stop, from the Snowball project, unchanged since PostgreSQL commit 3f11971). It holds
+# jieba's 32 stop words except "one", and also question words such as "who", "what" and "did".
 ENGLISH_STOP_WORDS = frozenset(
     {
         "i", "me", "my", "myself", "we", "our", "ours", "ourselves", "you", "your",
@@ -170,13 +165,49 @@ def index_text(tokenizer: SearchTokenizer, text: str) -> str:
     return " ".join(words)
 
 
+def index_words(tokenizer: SearchTokenizer, text: str) -> list[str]:
+    """The words a stored text is matched by, lowercased as the `simple` configuration stores them."""
+    return index_text(tokenizer, text).lower().split()
+
+
+def _searchable(word: str) -> bool:
+    # A single character is dropped, as jieba drops it when it picks a text's keywords: one Han
+    # character such as "is" or "make" is in nearly every file, and would turn a question the
+    # data does not cover into a search that finds something.
+    return (
+        len(word) >= 2
+        and any(character.isalnum() for character in word)
+        and word not in ENGLISH_STOP_WORDS
+    )
+
+
+def query_terms(
+    tokenizer: SearchTokenizer, text: str, synonyms: Sequence[str] = ()
+) -> list[str]:
+    """The words a question is searched by, lowercased, each once. Empty: nothing is searchable.
+
+    The question and each synonym of its words are cut with search-engine mode, which yields a
+    long word and the shorter dictionary words inside it, as full mode does for the index; a
+    word no file has then still brings in its parts that files do have. HMM is off, as full mode
+    has none. Single characters are dropped, so a name the dictionary cuts into single
+    characters is found by the vector side only, unless the keyword groups or the synonyms
+    hold it as a word.
+    """
+    terms = [
+        word
+        for piece in (text, *synonyms)
+        for word in (
+            raw.strip().lower()
+            for raw in tokenizer.jieba.lcut_for_search(piece, HMM=False)
+        )
+        if _searchable(word)
+    ]
+    return list(dict.fromkeys(terms))
+
+
 # The CJK Unified Ideographs block, U+4E00 to U+9FFF, the range MaxKB checks.
 HAN_FIRST = chr(0x4E00)
 HAN_LAST = chr(0x9FFF)
-
-
-def _is_single_han(token: str) -> bool:
-    return len(token) == 1 and HAN_FIRST <= token <= HAN_LAST
 
 
 def mentions(lowered_text: str, word: str) -> bool:
@@ -190,62 +221,3 @@ def mentions(lowered_text: str, word: str) -> bool:
         return needle in lowered_text
     pattern = rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])"
     return re.search(pattern, lowered_text) is not None
-
-
-def _clean_clause(clause: str) -> str:
-    # websearch_to_tsquery reads quotes as phrases and a leading minus as NOT.
-    return clause.replace('"', " ").lstrip("-").strip()
-
-
-def query_clauses(
-    tokenizer: SearchTokenizer, text: str, synonyms: Sequence[str] = ()
-) -> list[str]:
-    """Turn a question into websearch_to_tsquery clauses. An empty list means no word is searchable.
-
-    The steps follow MaxKB's to_query:
-    1. User words the question mentions, longest first. English words must match whole words.
-    2. Words from jieba's precise mode. A run of single Han characters becomes one clause,
-       because the index keeps each of those characters as its own word.
-    3. The caller joins the clauses with "or".
-    Like MaxKB, English stop words are dropped. MaxKB also drops words by inverse
-    document frequency and by a Chinese stop-word list. Both of those are for Simplified
-    Chinese, so that step is not taken here.
-
-    Synonyms of the question's words come last, as RAGFlow gives them a quarter of the
-    weight of the question's own words.
-    """
-    lowered = text.lower()
-    terms = [
-        word
-        for word in sorted(tokenizer.user_words, key=len, reverse=True)
-        if mentions(lowered, word)
-    ]
-    clauses = terms[:QUERY_MAX_TERMS]
-
-    single_run: list[str] = []
-    keywords: list[str] = []
-    for token in (raw.strip() for raw in tokenizer.jieba.lcut(text, HMM=False)):
-        if _is_single_han(token):
-            single_run.append(token)
-            continue
-        if len(single_run) >= 2:
-            keywords.append(" ".join(single_run[:QUERY_MAX_SINGLE_RUN]))
-        single_run.clear()
-        # "or" is in the stop words, so no query word can be read as the OR operator.
-        if (
-            len(token) < 2
-            or token.lower() in ENGLISH_STOP_WORDS
-            or not any(c.isalnum() for c in token)
-        ):
-            continue
-        keywords.append(token)
-    if len(single_run) >= 2:
-        keywords.append(" ".join(single_run[:QUERY_MAX_SINGLE_RUN]))
-
-    seen = {clause.lower() for clause in clauses}
-    for keyword in [*keywords[:QUERY_MAX_KEYWORDS], *synonyms]:
-        if keyword.lower() not in seen:
-            seen.add(keyword.lower())
-            clauses.append(keyword)
-
-    return [clause for clause in (_clean_clause(c) for c in clauses) if clause]
