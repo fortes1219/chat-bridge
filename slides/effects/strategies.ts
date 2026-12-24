@@ -11,6 +11,7 @@ interface StrategyByEffect {
     view: 'baseline' | 'comparison'
   }
   'evaluation-recall': { effect: 'evaluation-recall' }
+  'question-keywords': { effect: 'question-keywords' }
   'retrieval-tradeoffs': { effect: 'retrieval-tradeoffs' }
   'allocation-compare': { effect: 'allocation-compare'; example: keyof typeof allocationExamples }
   'transport-flow': { effect: 'transport-flow' }
@@ -26,6 +27,7 @@ export const effectSteps = {
   'rank-fusion': 2,
   'retrieval-3d': 1,
   'evaluation-recall': 2,
+  'question-keywords': 1,
   'retrieval-tradeoffs': 3,
   'allocation-compare': 0,
   'transport-flow': 2,
@@ -41,6 +43,7 @@ export const effectsBySlide = {
   failure: { effect: 'retrieval-3d', example: 'multi-topic-query', view: 'baseline' },
   retrieval: { effect: 'retrieval-3d', example: 'multi-topic-query', view: 'comparison' },
   evaluation: { effect: 'evaluation-recall' },
+  'held-out-questions': { effect: 'question-keywords' },
   tradeoffs: { effect: 'retrieval-tradeoffs' },
   grounding: { effect: 'none' },
   proposal: { effect: 'allocation-compare', example: 'sample-profile' },

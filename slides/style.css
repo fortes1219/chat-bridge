@@ -404,6 +404,37 @@ html.print .research-cover .cover-start { display: none; }
 .research-copy table td { font-size: 17px; line-height: 1.4; }
 .research-copy table th:first-child { width: 27%; }
 
+.held-out-questions table { margin: 0; table-layout: fixed; }
+.research .held-out-questions :is(th, td) { padding: 4px 10px; line-height: 1.28; text-align: left; }
+.held-out-questions thead th:first-child { width: 23%; }
+.research .held-out-questions tbody th { font-weight: 500; }
+.research .held-out-questions td { font-size: 17px; }
+.held-out-questions mark {
+  color: inherit;
+  background-color: transparent;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  print-color-adjust: exact;
+}
+.held-out-questions[data-step="1"] mark[data-kind="topic"] { background-color: #cceae0; }
+.held-out-questions[data-step="1"] mark[data-kind="condition"] { background-color: #f7e2ad; }
+.held-out-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 9px 10px 0;
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.held-out-legend mark { padding: 1px 6px; }
+.held-out-questions[data-step="0"] .held-out-legend { visibility: hidden; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .held-out-questions[data-step="1"]:not(.diagram-still) mark { transition: background-color 180ms ease-out; }
+}
+
 .diagram { margin: 0; }
 .diagram-label {
   display: block;

@@ -143,6 +143,17 @@ The original held-out labels include 25 news targets and three market tables. Th
 
 ---
 layout: research
+slideId: held-out-questions
+locale: en
+composition: diagram
+---
+
+# The seven held-out questions
+
+The original query missed all nine rate-policy sources. These seven test for gaps across topics, languages and evidence types.
+
+---
+layout: research
 slideId: tradeoffs
 locale: en
 composition: diagram

@@ -12,6 +12,7 @@ function validateExample(strategy, id) {
     case 'document-chunks':
     case 'rank-fusion':
     case 'evaluation-recall':
+    case 'question-keywords':
     case 'retrieval-tradeoffs':
     case 'transport-flow':
       assert.deepEqual(Object.keys(strategy), ['effect'], `${id}: unexpected effect parameters`)

@@ -8,6 +8,7 @@ export const effectComponents = {
   'rank-fusion': defineAsyncComponent(() => import('../components/RankFusion.vue')),
   'retrieval-3d': defineAsyncComponent(() => import('../components/RetrievalEffect.vue')),
   'evaluation-recall': defineAsyncComponent(() => import('../components/EvaluationResults.vue')),
+  'question-keywords': defineAsyncComponent(() => import('../components/HeldOutQuestions.vue')),
   'retrieval-tradeoffs': defineAsyncComponent(() => import('../components/RetrievalTradeoffs.vue')),
   'allocation-compare': defineAsyncComponent(() => import('../components/AllocationCompare.vue')),
   'transport-flow': defineAsyncComponent(() => import('../components/TransportFlow.vue')),
