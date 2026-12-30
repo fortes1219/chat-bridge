@@ -13,6 +13,8 @@
   font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
 }
 
+.research[lang="en"] { font-family: Inter, system-ui, sans-serif; }
+
 .research-ink {
   --paper: #0d1b2a;
   --ink: #f2f5ed;

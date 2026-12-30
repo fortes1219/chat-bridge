@@ -11,8 +11,9 @@ export const heldOutQuestions = [
         '？', topic('政府和主管機關'), condition('後來'), '做了什麼？',
       ],
       en: [
-        'When did ', topic('foreign net selling'), ' set ', condition('Taiwan records'),
-        '? How did ', topic('officials'), ' respond?',
+        'When did ', topic('foreign net selling of Taiwanese stocks'), ' set ', condition('records'),
+        ' over the ', condition('past few months'), '? How did ', topic('the government and regulators'), ' respond ',
+        condition('afterward'), '?',
       ],
     },
   },
@@ -25,8 +26,8 @@ export const heldOutQuestions = [
         '，', condition('各自'), '怎麼看 ', topic('AI 相關債務'), '？',
       ],
       en: [
-        'What did the ', topic('Bank of England'), ', ', topic('IMF'), ' and ', topic('Fed stability report'),
-        ' ', condition('each'), ' say about ', topic('AI debt'), '?',
+        'How did the ', topic('Bank of England'), ', ', topic('IMF'), ' and ', topic('Fed stability report'),
+        ' ', condition('each'), ' assess ', topic('AI debt'), '?',
       ],
     },
   },
@@ -41,7 +42,7 @@ export const heldOutQuestions = [
       ],
       en: [
         'What did ', topic('Microsoft, Alphabet, Amazon and Meta'), ' report for ', condition('capex'),
-        ' or ', condition('free cash flow'), ' ', condition('last quarter'), '? How did ', condition('markets react'), '?',
+        ' or ', condition('free cash flow'), ' ', condition('last quarter'), '? How did markets react ', condition('at the time'), '?',
       ],
     },
   },
@@ -55,7 +56,7 @@ export const heldOutQuestions = [
       ],
       en: [
         'How did ', topic('chip tariffs under Trump'), ' and ', topic('US–China relations'),
-        ' develop? How did ', topic('Taiwan'), ' ', condition('respond'), '?',
+        ' change ', condition('over this period'), '? How did ', topic('Taiwanese officials'), ' ', condition('respond'), '?',
       ],
     },
   },
@@ -75,7 +76,10 @@ export const heldOutQuestions = [
         topic('比特幣'), condition('這幾個月'), '的走勢和', topic('這波股市下跌'),
         condition('有什麼關係'), '？',
       ],
-      en: ['How did ', topic('Bitcoin'), ' move ', condition('in relation to'), ' the recent ', topic('stock-market sell-off'), '?'],
+      en: [
+        'How did ', topic('Bitcoin'), ' move over the ', condition('past few months'), ' relative to the ',
+        topic('stock sell-off'), '?',
+      ],
     },
   },
   {

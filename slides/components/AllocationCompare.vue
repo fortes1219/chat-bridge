@@ -11,8 +11,8 @@ const props = defineProps<{
 
 const rows = computed(() => allocationExamples[props.strategy.example])
 const labels = {
-  'zh-TW': { symbol: '標的', current: '目前', proposed: '提案', change: '差異', note: '配置差異示意', cash: '現金', unit: '百分點' },
-  en: { symbol: 'Asset', current: 'Current', proposed: 'Proposal', change: 'Change', note: 'Illustrative allocation', cash: 'Cash', unit: ' pp' },
+  'zh-TW': { symbol: '標的', current: '原設定', proposed: 'AI 建議', change: '增減', note: '配置差異示意', cash: '現金', unit: '百分點' },
+  en: { symbol: 'Asset', current: 'Current target', proposed: 'AI proposal', change: 'Change', note: 'Illustrative allocation', cash: 'Cash', unit: ' pp' },
 }
 
 function change(current: number, proposed: number) {

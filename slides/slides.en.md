@@ -15,7 +15,7 @@ composition: cover
 
 # Which market news<br>matters to <span class="cover-accent">my holdings?</span>
 
-<p class="lead">Ask about Taiwan and US markets, check the sources, and see how a proposed allocation change would affect your weights.</p>
+<p class="lead">Market event search and portfolio allocation review for Taiwan and US equities</p>
 
 ---
 layout: research
@@ -23,14 +23,14 @@ slideId: workflow
 locale: en
 ---
 
-# From one question to an allocation comparison
+# From a question about your holdings to a proposal
 
-> What do recent rate decisions and AI spending mean for my positions in TSMC and 0050?
+> What do the Fed's latest rate decision and big tech's AI spending mean for my holdings in TSMC and 0050?
 
 <div class="summary-grid">
-<section><h2>Ask about your holdings</h2><p>The chat brings your current positions and rules into the question.</p></section>
-<section><h2>Follow the evidence</h2><p>Open a citation to see the document, its date, and the passage retrieved.</p></section>
-<section><h2>Review a proposal</h2><p>Ask for target weights when you need them. Inspect the changes and decide whether to apply them.</p></section>
+<section><h2>Include your holdings</h2><p>The chat includes your current holdings and allocation rules when you ask a question.</p></section>
+<section><h2>Check the citations</h2><p>Open the sources to see each document's name, section heading, and event date.</p></section>
+<section><h2>Preview a proposal</h2><p>Ask for new target weights, compare them with your existing targets, and decide whether to apply them.</p></section>
 </div>
 
 ---
@@ -39,24 +39,24 @@ slideId: corpus
 locale: en
 ---
 
-# One event per file, with sources attached
+# One file per market event
 
 <div class="case-grid">
 
 <div>
 
-<div class="display-stat"><span>71</span><p>market events in the original evaluation corpus</p></div>
+<div class="display-stat"><span>71</span><p>event files describing what happened and which assets were involved</p></div>
 
-<p class="caption">The sample import produced 316 sections.</p>
+<p class="caption">The sample import produced 316 passages.</p>
 </div>
 
 <div>
 
 **Metadata** records the event date, tickers, categories, keywords, and sources.
 
-**Sections** separate what happened, reported market impact, and affected assets.
+**Body text** separates event facts, market moves and how sources explain them, and the assets involved.
 
-**Market tables** provide closes and percentage moves. Reported explanations remain attributed.
+**Price tables** list closing prices and percentage changes separately. Explanations stay linked to the sources that report them.
 
 </div>
 </div>
@@ -69,14 +69,14 @@ locale: en
 
 # Make Taiwan market terms searchable
 
-| Source wording | How the system handles it |
+| Taiwan market term | How the system handles it |
 | --- | --- |
-| NT$1774.18 億 | Write NT$177.418 billion and retain the precision. |
-| 升息 1 碼 | Write 0.25 percentage points and retain the source's context. |
-| 費半 | Also search for SOX and its full Chinese name. |
-| 央行 | Keep the original. The question and sources identify the central bank. |
+| 1,774.18 × TWD 100 million | Write TWD 177.418 billion to keep the currency and precision. |
+| One rate-hike increment | Write 0.25 percentage points and keep the source's timing and conditions. |
+| Feiban | Also search for the Philadelphia Semiconductor Index by its Chinese name and ticker SOX. |
+| Central bank | Keep the term and use context to identify the institution. |
 
-<p class="caption">Aliases group verified names for one entity. Ambiguous terms stay as written.</p>
+<p class="caption">Group English names, Chinese names, and tickers for the same concept. Ambiguous terms stay as written.</p>
 
 ---
 layout: research
@@ -87,7 +87,7 @@ composition: diagram
 
 # A retrieved passage still points to its source
 
-Keep Markdown and Word headings and PDF page labels. Skip unchanged files using SHA-256.
+Keep the heading path for Markdown and Word and the page number for PDF. On reimport, compare SHA-256 fingerprints and skip unchanged files.
 
 ---
 layout: research
@@ -98,7 +98,7 @@ composition: diagram
 
 # Semantic matching and keyword search work together
 
-Use bge-m3 and pgvector for meaning, and jieba and PostgreSQL for company names, tickers, and aliases. Standard search takes 20 candidates per path and combines their ranks with RRF.
+bge-m3 and pgvector find passages by meaning. For full-text search, jieba tokenizes Chinese text and PostgreSQL matches company names, tickers, and aliases. Standard search takes 20 candidates from each path and merges their ranks with RRF.
 
 ---
 layout: research
@@ -108,11 +108,11 @@ appearance: ink
 composition: scene
 ---
 
-# One question, six topics, no rate decisions
+# Where the first search missed rate-policy evidence
 
-The question covered **rates, AI spending, TSMC, 0050, US tech indexes, and institutional views**.
+The question covered **rates, AI capital spending, TSMC, 0050, US tech indexes, and institutional views**.
 
-All six competed for the same eight slots. None of the expected rate-policy evidence reached the answer.
+Searching the full question sent only the top eight passages to the model. None of the nine expected rate-policy sources made it through.
 
 ---
 layout: research
@@ -122,11 +122,13 @@ appearance: ink
 composition: scene
 ---
 
-# Let each subtopic find its own evidence
+# Search each subtopic
 
-Keep the original top eight and fetch another 30. Search up to eight subtopics and take eight passages per subtopic.
+Keep the original top eight. Run a broader search for the top 30.
 
-**Deduplicate the merged results.** Each subquery keeps the evidence it found.
+Search up to eight subtopics, up to eight passages each.
+
+**Merge and deduplicate.** Keep each subtopic's evidence and list each passage once.
 
 <p class="caption">Select Split queries to reveal the recovered rate-policy sources.</p>
 
@@ -137,9 +139,9 @@ locale: en
 composition: diagram
 ---
 
-# More evidence on held-out questions
+# Does splitting the query help on seven new questions?
 
-The original held-out labels include 25 news targets and three market tables. This page counts evidence delivered to the model.
+I tagged 25 news items and three price tables that these questions should retrieve. Then I checked what actually reached the model.
 
 ---
 layout: research
@@ -148,9 +150,9 @@ locale: en
 composition: diagram
 ---
 
-# The seven held-out questions
+# Seven held-out questions
 
-The original query missed all nine rate-policy sources. These seven test for gaps across topics, languages and evidence types.
+The six-topic query missed all nine rate-policy sources in its top eight. These seven vary the topic and wording to test retrieval gaps and answers with missing evidence.
 
 ---
 layout: research
@@ -159,9 +161,13 @@ locale: en
 composition: diagram
 ---
 
-# What the retrieval experiments changed
+# Why I split the query
 
-The experiments compared total hits, recovery on the rate-policy case, and added latency.
+I increased retrieval to 50 passages. It still found none of the rate-policy news.
+
+With bge-reranker-v2-m3, reranking added about 36 seconds per query after warm-up. That was too long for a chat.
+
+Searching each subtopic separately took one extra model call and recovered seven of the nine rate-policy sources.
 
 ---
 layout: research
@@ -194,11 +200,11 @@ slideId: proposal
 locale: en
 ---
 
-# Preview the change before approval
+# Preview portfolio allocation changes
 
-1. The model proposes weights for existing assets and cites its sources.
-2. The backend checks the 100% total, calculates the change in percentage points, and evaluates the rules.
-3. The user confirms before target weights change.
+1. The model proposes new target weights for existing assets, explains the changes, and cites its sources.
+2. The backend shows how much each weight would change and checks whether the total is 100% and any holding exceeds the user's cap.
+3. Target weights update after the user approves the proposal.
 
 ---
 layout: research
@@ -206,12 +212,14 @@ slideId: controls
 locale: en
 ---
 
-# The backend and the user control portfolio changes
+# The model proposes. The user decides.
+
+On approval, the backend checks that the proposal is pending and updates target weights and proposal status in one transaction.
 
 <div class="summary-grid">
-<section><h2>Input</h2><p>The CLI receives the question, retrieved passages, and portfolio context. The chat runner sets tool restrictions per CLI.</p></section>
-<section><h2>Validation</h2><p>The backend provides sources, disclosure, and computed values. A malformed proposal can leave the text answer available.</p></section>
-<section><h2>Approval</h2><p>The backend checks that the proposal is pending. Approval commits the target weights in a transaction.</p></section>
+<section><h2>CLI input</h2><p>The CLI gets the question, passages, and holdings. The chat runner restricts tools per CLI.</p></section>
+<section><h2>Backend validation</h2><p>The backend supplies sources, a disclosure, and computed figures. A malformed proposal can still leave a text answer.</p></section>
+<section><h2>User approval</h2><p>Target weights update only after the user approves a pending proposal.</p></section>
 </div>
 
 ---
@@ -223,7 +231,7 @@ composition: diagram
 
 # Quotes and chat responses travel separately
 
-Users sign into their own Claude Code or Codex. FinMind and exchange open data supplement Taiwan previous closes.
+Users get answers through their own Claude Code or Codex accounts. Chat responses and proposals use SSE. Quote updates use Socket.IO. FinMind and public exchange data can fill in missing previous closes for Taiwan equities.
 
 <p class="caption">oRPC and Zod check frontend contracts. TanStack Query manages server state.</p>
 
@@ -233,15 +241,15 @@ slideId: delivery
 locale: en
 ---
 
-# How I made AI-assisted development reviewable
+# How I verified AI-assisted work
 
 <div class="summary-grid">
-<section><h2>Before coding</h2><p>Record requirements, the plan, dependency evidence, and acceptance criteria in Spec Kit.</p></section>
-<section><h2>During implementation</h2><p>Use Claude Code hooks for enforceable checks, including blocking code edits when the specification is missing.</p></section>
-<section><h2>Before handoff</h2><p>Run fixed regression and held-out questions, review samples, and let the maintainer decide what to commit.</p></section>
+<section><h2>Before coding</h2><p>Use Spec Kit to document the requirements, why each package was chosen, and the acceptance criteria.</p></section>
+<section><h2>During implementation</h2><p>Keep implementation and review separate. A Claude Code hook blocks edits when the specification is missing.</p></section>
+<section><h2>Before handoff</h2><p>Run fixed questions to catch search regressions, then test held-out questions and manually check answers against their sources.</p></section>
 </div>
 
-<p class="caption">Inputs, retrieved evidence, and answers are available for tracing a case.</p>
+<p class="caption">I kept the inputs, retrieved evidence, and answers so I can walk through the original results.</p>
 
 ---
 layout: research
@@ -249,12 +257,12 @@ slideId: limits
 locale: en
 ---
 
-# What to show in the demo
+# Live demo | From news to a proposal
 
-1. Ask a question about rates, AI spending, and your holdings.
-2. Open the citations and check the evidence and its date.
-3. Preview an allocation proposal, then approve or decline it.
+> How do the Fed's latest rate decision and big tech's AI spending affect my TSMC and 0050 holdings? If you suggest changes, give the weights and explain why.
 
-<p class="caption">This is a local, single-user demo. The held-out set is small and some Chinese rate queries miss relevant documents. Date filters use the event date, and a file may include later prices.</p>
+1. **Read the answer.** See how rates and AI spending relate to each holding.
+2. **Open a citation.** Check the claim against the source and verify the event date.
+3. **Review the proposal.** Compare the original and suggested weights, then approve or decline.
 
 <code class="shortcut">uv run chat-bridge</code>

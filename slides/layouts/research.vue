@@ -19,8 +19,9 @@ import { clickCountFor, effectFor } from '../effects/strategies.ts'
       <a
         class="language-link"
         :href="$frontmatter.locale === 'en' ? '/' : '/en/'"
-        :lang="$frontmatter.locale === 'en' ? 'zh-TW' : 'en'"
-      >{{ $frontmatter.locale === 'en' ? '繁體中文' : 'English' }}</a>
+        lang="en"
+        :hreflang="$frontmatter.locale === 'en' ? 'zh-TW' : 'en'"
+      >{{ $frontmatter.locale === 'en' ? 'Traditional Chinese' : 'English' }}</a>
     </header>
     <div
       class="research-main"
